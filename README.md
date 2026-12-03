@@ -9,12 +9,13 @@
   Free and open source. Runs entirely on your Mac.
 </p>
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=GCJcX5NoG70">
-    <img src="https://img.youtube.com/vi/GCJcX5NoG70/maxresdefault.jpg" width="720" alt="Watch the Liqviz film on YouTube (32 s, with sound)">
-  </a><br>
-  <sub>▶ Watch the film (32 s, sound on)</sub>
-</p>
+> **Author's note**
+>
+> I've always wanted to bring back visualizers and try my hand on UI/UX, I'm new to this and just wanted to have fun building something I'd use daily. The floating lyrics were the inception point and it quickly had me looking into sync issues. I tried highlighting the current word but it looked off when a word was stretched or had syllable variations. Then came the liquid glass experiment, took a few tries and got to learn about how its actually rendered and how to keep cpu usage low. Finally came the visualizer, this was the toughest battle of the entire project. I did not want it to be random at all, I wanted the components to sync to the beat, the drums, the bass and the vocals. Ran into a ton of misclassification/latency/optimization issues, tried spleeter and a few other models and landed on StemgenRT v0.7.0 ONNX, 32 MB, full 32-bit precision. Had to find the accurate wave/weights for each component to make it distinguishable instead of just a bunch of waves colliding. Went from Python to Rust as another experiment to shave off any excess usage. Got it down to 0.2% on idle and 5.5% cpu usage when running on an M4 Pro 12 Core variant. It was a fun project and hopefully it can be extended with more visualizers or other skins. GLHF.
+
+https://github.com/user-attachments/assets/33d0a75b-1fd5-4034-9bb9-91703f7be759
+
+<p align="center"><sub>Sound on. Also on <a href="https://www.youtube.com/watch?v=GCJcX5NoG70">YouTube</a> in 1440p.</sub></p>
 
 ---
 
