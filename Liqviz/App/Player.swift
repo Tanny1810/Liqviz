@@ -33,7 +33,7 @@ final class Player: ObservableObject {
     /// Nothing has played for 15 s: the glass melts away until playback (or a hover) brings it back.
     @Published var away = false
     private var duration: Double = 0
-    private var lyricKey = ""
+    private var lyricTrack: LyricTrack?
     private var artKey = ""
     private var album = ""
 
@@ -107,9 +107,10 @@ final class Player: ObservableObject {
             self.artist = artist
             art = nil
             artKey = ""
-            fetchLyrics()
             lookUpArtworkIfMissing()
         }
+        // Every poll, not only on a title change: another take with the same tags differs only in length.
+        fetchLyrics()
         // Artwork can arrive a poll or two after the title, so load it whenever it changes.
         // Plain equality: a byte compare. (`.count` on this ~100 KB bridged string walked every character each poll.)
         if let b64 = j["artworkData"] as? String, b64 != artKey,
@@ -171,9 +172,9 @@ final class Player: ObservableObject {
     }
 
     private func fetchLyrics() {
-        let key = "\(title)|\(artist)"
-        guard key != lyricKey else { return }
-        lyricKey = key
+        let track = LyricTrack(title: title, artist: artist, duration: duration)
+        if let last = lyricTrack, last.sameSong(as: track) { return }
+        lyricTrack = track
         lines = []
         var c = URLComponents(string: "https://lrclib.net/api/search")!
         c.queryItems = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
@@ -184,7 +185,7 @@ final class Player: ObservableObject {
                   let hit = arr.first(where: { ($0["syncedLyrics"] as? String) != nil && abs(($0["duration"] as? Double ?? 0) - duration) <= 3 }),
                   let lrc = hit["syncedLyrics"] as? String else { return }
             let parsed = KaraokeTimeline.parseLRC(lrc)
-            if key == self.lyricKey {
+            if track == self.lyricTrack {
                 self.lines = parsed
                 let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
                 self.lineWidths = parsed.map { ($0.text as NSString).size(withAttributes: [.font: font]).width }

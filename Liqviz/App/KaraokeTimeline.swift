@@ -8,6 +8,21 @@ struct LyricLine: Equatable {
     let text: String
 }
 
+/// The song lyrics were fetched for. Two takes can share title and artist but not length (album vs single edit,
+/// studio vs live), so length is part of what makes a song.
+struct LyricTrack: Equatable {
+    let title: String
+    let artist: String
+    let duration: Double
+
+    /// The same lyrics apply: same title and artist, lengths within 2 s (reported lengths jitter by fractions of a
+    /// second; the lyric lookup itself allows 3 s). An unknown length (0) differs from a known one, so lyrics load
+    /// once the length arrives.
+    func sameSong(as other: LyricTrack) -> Bool {
+        title == other.title && artist == other.artist && abs(duration - other.duration) <= 2
+    }
+}
+
 struct KaraokeState: Equatable {
     /// Index of the line to show now, or nil before the first line is due.
     let current: Int?

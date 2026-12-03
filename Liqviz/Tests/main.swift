@@ -55,5 +55,18 @@ expect("OKLCH: hue of pure red", (OKLCH.hue(r: 1, g: 0, b: 0) * 100).rounded() /
 let back = OKLCH.srgb(l: 0.78, c: 0.16, h: 120)
 expect("OKLCH: hue survives a round trip", OKLCH.hue(r: back[0], g: back[1], b: back[2]).rounded(), 120)
 
+// MARK: - LyricTrack: when lyrics must reload
+
+let album = LyricTrack(title: "Fix You", artist: "Coldplay", duration: 296)
+expect("same title, artist and length: same song", album.sameSong(as: album), true)
+expect("length jitter of 0.4 s: same song",
+       album.sameSong(as: LyricTrack(title: "Fix You", artist: "Coldplay", duration: 296.4)), true)
+expect("album 296 s vs single 277 s, same tags: different song",
+       album.sameSong(as: LyricTrack(title: "Fix You", artist: "Coldplay", duration: 277)), false)
+expect("different title: different song",
+       album.sameSong(as: LyricTrack(title: "Yellow", artist: "Coldplay", duration: 296)), false)
+expect("length unknown (0) then known: different song, so lyrics load once it arrives",
+       LyricTrack(title: "Fix You", artist: "Coldplay", duration: 0).sameSong(as: album), false)
+
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
