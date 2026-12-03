@@ -1,0 +1,326 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		A1000000000000000000C001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000F001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1000000000000000000B002;
+			remoteInfo = "liqviz-audio";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A1000000000000000000D001 /* Liqviz.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Liqviz.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000D002 /* liqviz-audio */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "liqviz-audio"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000D003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A1000000000000000000E001 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000E002 /* AudioHelper */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AudioHelper;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1000000000000000000A011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000A021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000009001 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000009002 /* Liqviz */,
+				A10000000000000000009003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000009002 /* Liqviz */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000E001 /* App */,
+				A1000000000000000000E002 /* AudioHelper */,
+				A1000000000000000000D003 /* Info.plist */,
+			);
+			path = Liqviz;
+			sourceTree = "<group>";
+		};
+		A10000000000000000009003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000D001 /* Liqviz.app */,
+				A1000000000000000000D002 /* liqviz-audio */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A1000000000000000000B001 /* Liqviz */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000006001 /* Build configuration list for PBXNativeTarget "Liqviz" */;
+			buildPhases = (
+				A1000000000000000000A010 /* Sources */,
+				A1000000000000000000A011 /* Frameworks */,
+				A1000000000000000000A012 /* Resources */,
+				A1000000000000000000A013 /* Embed helpers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000008001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1000000000000000000E001 /* App */,
+			);
+			name = Liqviz;
+			productName = Liqviz;
+			productReference = A1000000000000000000D001 /* Liqviz.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A1000000000000000000B002 /* liqviz-audio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000006002 /* Build configuration list for PBXNativeTarget "liqviz-audio" */;
+			buildPhases = (
+				A1000000000000000000A020 /* Sources */,
+				A1000000000000000000A021 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1000000000000000000E002 /* AudioHelper */,
+			);
+			name = "liqviz-audio";
+			productName = "liqviz-audio";
+			productReference = A1000000000000000000D002 /* liqviz-audio */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A1000000000000000000F001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2640;
+				LastUpgradeCheck = 2640;
+			};
+			buildConfigurationList = A10000000000000000006000 /* Build configuration list for PBXProject "Liqviz" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000009001;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000009003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A1000000000000000000B001 /* Liqviz */,
+				A1000000000000000000B002 /* liqviz-audio */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1000000000000000000A012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A1000000000000000000A013 /* Embed helpers */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed helpers";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/embed.sh\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\" \"$BUILT_PRODUCTS_DIR/liqviz-audio\" \"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A1000000000000000000A010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000A020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000008001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1000000000000000000B002 /* liqviz-audio */;
+			targetProxy = A1000000000000000000C001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000007001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000007002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A10000000000000000007011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Liqviz/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.trizteX.liqviz;
+				PRODUCT_NAME = Liqviz;
+			};
+			name = Debug;
+		};
+		A10000000000000000007012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Liqviz/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.trizteX.liqviz;
+				PRODUCT_NAME = Liqviz;
+			};
+			name = Release;
+		};
+		A10000000000000000007021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "liqviz-audio";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000007022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "liqviz-audio";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000006000 /* Build configuration list for PBXProject "Liqviz" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000007001 /* Debug */,
+				A10000000000000000007002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000006001 /* Build configuration list for PBXNativeTarget "Liqviz" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000007011 /* Debug */,
+				A10000000000000000007012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000006002 /* Build configuration list for PBXNativeTarget "liqviz-audio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000007021 /* Debug */,
+				A10000000000000000007022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A1000000000000000000F001 /* Project object */;
+}

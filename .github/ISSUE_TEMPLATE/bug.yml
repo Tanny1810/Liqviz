@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Play a song in Spotify\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: MacBook Pro M3, macOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: player
+    attributes:
+      label: Player
+      options: [Spotify (desktop app), YouTube Music in Firefox, Both]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Liqviz version
+      placeholder: 0.1.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Anything relevant from ~/Library/Logs/Liqviz/ (audio.log, stems.log).
+      render: text

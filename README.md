@@ -1,0 +1,147 @@
+<p align="center">
+  <img src="Liqviz/Icon/AppIcon-1024.png" width="128" alt="Liqviz icon: four coloured strands inside smoked glass">
+</p>
+
+<h1 align="center">Liqviz</h1>
+
+<p align="center">
+  Karaoke lyrics and a live music visualizer in liquid glass, around your MacBook's notch.<br>
+  Free and open source. Runs entirely on your Mac.
+</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=GCJcX5NoG70">
+    <img src="https://img.youtube.com/vi/GCJcX5NoG70/maxresdefault.jpg" width="720" alt="Watch the Liqviz film on YouTube (32 s, with sound)">
+  </a><br>
+  <sub>▶ Watch the film (32 s, sound on)</sub>
+</p>
+
+---
+
+Play a song in Spotify or YouTube Music. Liqviz wraps the notch in clear, liquid glass, shows the lyrics a moment
+before they are sung, and splits the music, live, into drums, bass, voice and melody. Each one gets its own glowing
+strand that moves only with its own part. When the music stops, the glass melts away.
+
+<p align="center"><img src="docs/hero.gif" width="720" alt="Three Liqviz styles playing the same song side by side"></p>
+
+## What it does
+
+**Lyrics**
+- Synced lyrics for whatever is playing, from [LRCLIB](https://lrclib.net). Accepted only when the song length
+  matches, so a different song with the same name is ignored.
+- Each line appears slightly before it is sung (up to 0.3 s), so you can sing along instead of reading after the
+  fact. Fast lines (rap) get less lead, so a line is never replaced before it is sung.
+- Two rolling lines: the current one, and the next one rising behind it. A line too long for the glass shrinks a
+  little, then glides from its start to its end while it is sung.
+- No synced lyrics? It shows the title and artist instead.
+
+**Visualizer**
+- **Live stem separation on your Mac:** a small neural network (StemgenRT) splits the music into drums, bass,
+  vocals and everything else about 86 times a second. Nothing is uploaded.
+- Three visualizers, chosen from the menu bar:
+  - **Stem waves** (default): each strand draws its stem's own waveform. Drums spike and snap back, bass swells,
+    vocals round out, melody shimmers. The part that just changed most takes the spotlight.
+  - **Stem strands:** elastic strings. Each hit, note or syllable kicks its strand at the spot in the stereo field
+    where the sound is, and the kick ripples outward.
+  - **Calm glass:** the glass and lyrics only, with no strands. The stem separator does not run at all.
+- Strands react to what you hear, not to raw volume: a new hit, syllable or chord jumps; a held pad fades back.
+- The voice strand also makes the current lyric line glow and swell slightly as the singer pushes.
+
+**Glass**
+- Clear glass wraps the notch and hangs just below it. It shows what is behind it (your wallpaper, windows, the
+  menu bar), bent at its edges like thick glass, with faint colour fringes.
+- Its lower edge follows the outermost strand, so the glass itself moves with the music.
+- **Melt away:** after 15 s with nothing playing, the glass pinches, sags, blurs and fades until only the notch is
+  left. It springs back when music plays, or when you point at the notch.
+
+**Controls**
+- Point at the notch: previous, play/pause and next appear in the glass.
+- Click the cover art to bring the playing app to the front (Spotify, or Firefox for YouTube Music).
+- Cover art for YouTube Music, which sends none to macOS, is looked up on the iTunes Search API. A cover is shown
+  only when the artist and the album or title match; otherwise you see a music-note tile.
+- The tap follows whichever app is playing: switch from Spotify to YouTube Music and the visualizer follows within
+  a couple of seconds.
+
+**Make it yours** (menu bar icon → Settings…)
+- Per strand (drums, bass, melody, voice): colour (wheel, brightness, opacity), strength (overall, hits and jumps,
+  steady sound, quiet-layer curve), motion (damping, spread), size (max bulge out, max dip in), and look
+  (thickness, glow). Every setting has a (?) that explains it.
+- Colour schemes: **Custom** (your colours), **Balanced** (four hues 90° apart at equal perceived brightness, with
+  a base-hue slider), or **Album** (Balanced, built around the cover's main colour, so it changes with each song).
+- Disappear: how long to wait before melting, how long the melt takes, inward or outward.
+- **Saved looks:** name the current settings, then load or delete them later. Reset to defaults any time.
+- Launch at login, from the menu bar.
+
+**Light on your Mac**
+- Paused: about 1% CPU or less per process. Animations stop, screen capture stops, and the separator idles.
+- Playing: the separator uses about half of one CPU core; the app itself about 16%. Measured on Apple Silicon.
+
+## Requirements
+- A Mac with Apple Silicon (M1 or later) and a notch.
+- macOS 26 (Tahoe) or later.
+- Spotify (desktop app) or YouTube Music in Firefox.
+
+## Install
+1. Download `Liqviz-<version>.dmg` from [Releases](../../releases/latest).
+2. Open it and drag **Liqviz** onto **Applications**.
+3. Open Liqviz from Applications. macOS will say it cannot verify the developer, because Liqviz is not signed with
+   a paid Apple Developer ID. Click **Done**.
+4. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Liqviz. Confirm.
+   You only do this once.
+5. Liqviz's welcome window asks for two permissions. Each row gets a tick once it works:
+   - **System Audio Recording**, so the visualizer can hear the music.
+   - **Screen Recording**, so the glass can show what is behind it.
+
+   Both live in **System Settings → Privacy & Security → Screen & System Audio Recording**. Reopen the welcome
+   window any time from the menu bar icon → **Permissions…**.
+
+Prefer Terminal? After step 2, `xattr -dr com.apple.quarantine /Applications/Liqviz.app` skips steps 3 and 4.
+
+## Privacy
+- Audio is captured only from Spotify and Firefox, and it is analysed on your Mac. It never leaves it.
+- The screen behind the glass (a 130-point band at the top) is captured only to draw the glass. It is not saved or
+  sent anywhere.
+- Over the internet, Liqviz sends only the song's title, artist, album and length: to LRCLIB for lyrics, and to the
+  iTunes Search API for missing cover art. No accounts, no analytics.
+
+## Build from source
+You need Xcode 26 and Rust ([rustup.rs](https://rustup.rs)).
+```sh
+git clone https://github.com/TrizteX/Liqviz.git && cd Liqviz
+scripts/fetch-model.sh          # the separator's model (32 MB), checksum-verified
+open Liqviz.xcodeproj           # then press Run
+```
+Or without the IDE: `scripts/build-app.sh` builds `build/Liqviz.app`, and `scripts/make-dmg.sh` packs it.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out and how to send a change.
+
+## The story
+Liqviz started as a karaoke fork of Boring Notch: lyrics that arrive on time are already too late to sing. Then it
+became an experiment in what a notch could look like: 22 visual experiments, a benchmark that ruled out four shortcuts, a laptop that ran hot while paused, and a Python program rewritten in Rust that
+matched it exactly. The whole path, with the numbers and the mistakes, is in [docs/JOURNEY.md](docs/JOURNEY.md).
+
+## Credits
+- Made by [TrizteX](https://github.com/TrizteX) (idea, direction, design calls and every test on a real Mac) and
+  [Claude Code](https://claude.com/claude-code) (the code, the experiments and the docs), pair-programming over two days.
+- [StemgenRT](https://github.com/sweetspotsoundsystem/StemgenRT-5.8) by Axel Delafosse: the stem separation model
+  (weights CC BY-NC-SA 4.0).
+- [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) by Jonas van den Berg: Now Playing access.
+- [Boring Notch](https://github.com/TheBoredTeam/boring.notch) by TheBoredTeam: where this started.
+- [LRCLIB](https://lrclib.net): community synced lyrics.
+- Motion ideas from [HyperHDR](https://github.com/awawa-dev/HyperHDR) (meters) and
+  [projectM](https://github.com/projectM-visualizer/projectm) (aligned waveforms).
+
+**The launch film**
+- Music, a few seconds each: "Sweater Weather" by The Neighbourhood, "i" by Kendrick Lamar, "Dheere Se" by The Yellow
+  Diary. All rights belong to their owners; the clips only show the app at work.
+- MacBook Pro 14-inch (M5) 3D model by [Apple User on Sketchfab](https://sketchfab.com/3d-models/macbook-pro-14-inch-m5-652a992f4f244122ae251f9cbb81da1e),
+  rendered with [Blender](https://www.blender.org).
+- Type: [Vercetti](https://www.filipposfragkogiannis.com) by Richard Mandona, and Noto Sans Devanagari and Noto Sans JP
+  by Google.
+- Edited in code with [Remotion](https://www.remotion.dev).
+
+Details and licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+Liqviz is free software under the [GNU GPL v3.0](LICENSE). If you use or build on it, a credit and a link back are
+appreciated. The bundled model weights are **non-commercial** (CC BY-NC-SA 4.0), so builds that include them may
+not be sold.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.trizteX.liqviz</string>
+	<key>CFBundleName</key>
+	<string>Liqviz</string>
+	<key>CFBundleDisplayName</key>
+	<string>Liqviz</string>
+	<key>CFBundleExecutable</key>
+	<string>Liqviz</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>GPL-3.0. Based on Boring Notch by TheBoredTeam.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Liqviz listens to the music playing in Spotify or Firefox to drive the visualizer.</string>
+</dict>
+</plist>

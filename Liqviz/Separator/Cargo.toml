@@ -1,0 +1,10 @@
+[package]
+name = "liqviz-stems"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[dependencies]
+ort = "2.0.0-rc.15"
+realfft = "3.5.1"
+sha2 = "0.11.3"

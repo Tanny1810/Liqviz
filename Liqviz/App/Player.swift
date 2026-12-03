@@ -1,0 +1,220 @@
+// Now playing (title, artist, artwork, position) from the bundled media adapter, synced lyrics from LRCLIB, and
+// playback commands. Polls once a second.
+
+import AppKit
+import SwiftUI
+
+@MainActor
+final class Player: ObservableObject {
+    @Published var title = ""
+    @Published var artist = ""
+    @Published var art: NSImage?
+    @Published var palette: [Color] = [Color(red: 0.55, green: 0.3, blue: 0.9), .pink, .blue]
+    @Published var lines: [LyricLine] = []
+    /// The chosen visualizer. Saved; the separator runs only for the stem visualizers.
+    @Published var visualizer = Visualizer.saved {
+        didSet {
+            UserDefaults.standard.set(visualizer.rawValue, forKey: "visualizer")
+            Helpers.shared.setStems(visualizer.usesStems)
+        }
+    }
+    /// Each lyric line's width at 15 pt semibold (for shrink-then-slide).
+    var lineWidths: [CGFloat] = []
+    private var elapsed: Double = 0
+    private var stamp = Date()
+    @Published private(set) var playing = false
+    /// The pointer is over the notch and glass: the glass shows playback controls.
+    @Published var hovering = false
+    /// The app that is playing (Spotify, or Firefox for YT Music).
+    private var sourceApp = ""
+    private var lastPlaying = Date()
+    /// Nothing has played for 3 s (animations paused).
+    @Published var idle = false
+    /// Nothing has played for 15 s: the glass melts away until playback (or a hover) brings it back.
+    @Published var away = false
+    private var duration: Double = 0
+    private var lyricKey = ""
+    private var artKey = ""
+    private var album = ""
+
+    /// Sends a MediaRemote command to the playing app (2 play/pause, 4 next, 5 previous), then refreshes.
+    func send(_ command: Int) {
+        guard !adapterScript.isEmpty else { return }
+        if command == 2 { playing.toggle() }   // show the new state at once; the next poll confirms it
+        Task.detached {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+            p.arguments = [adapterScript, adapterFramework, "send", "\(command)"]
+            try? p.run()
+            p.waitUntilExit()
+            try? await Task.sleep(for: .milliseconds(400))
+            await MainActor.run { self.poll() }
+        }
+    }
+
+    /// Brings the playing app to the front (Firefox cannot be told which tab).
+    func openSource() {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: sourceApp) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func position(at now: Date) -> Double { playing ? elapsed + now.timeIntervalSince(stamp) : elapsed }
+
+    func start() {
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in self.poll() } }
+        poll()
+    }
+
+    private func poll() {
+        guard !adapterScript.isEmpty else { return }
+        Task.detached {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+            p.arguments = [adapterScript, adapterFramework, "get"]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            try? p.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            await MainActor.run { self.apply(json) }
+        }
+    }
+
+    private func apply(_ j: [String: Any]) {
+        let title = j["title"] as? String ?? ""
+        let artist = j["artist"] as? String ?? ""
+        album = j["album"] as? String ?? ""
+        duration = j["duration"] as? Double ?? 0
+        let nowPlaying = j["playing"] as? Bool ?? false
+        if nowPlaying != playing { playing = nowPlaying }
+        sourceApp = j["bundleIdentifier"] as? String ?? sourceApp
+        // Idle 3 s after playback stops: every animation pauses until it plays again.
+        if playing { lastPlaying = Date() }
+        let nowIdle = !playing && Date().timeIntervalSince(lastPlaying) > 3
+        if nowIdle != idle { DrawClock.paused = nowIdle; idle = nowIdle; Backdrop.shared.setIdle(nowIdle) }
+        let nowAway = !playing && Date().timeIntervalSince(lastPlaying) > Tuning.shared.awayAfter
+        if nowAway != away { away = nowAway }
+        let newElapsed = j["elapsedTime"] as? Double ?? 0
+        let ts = (j["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
+        // Only re-anchor when the snapshot changes; the adapter's timestamp is whole seconds.
+        if abs(newElapsed - elapsed) > 0.01 || title != self.title {
+            elapsed = newElapsed
+            stamp = ts
+        }
+        if title != self.title || artist != self.artist {
+            self.title = title
+            self.artist = artist
+            art = nil
+            artKey = ""
+            fetchLyrics()
+            lookUpArtworkIfMissing()
+        }
+        // Artwork can arrive a poll or two after the title, so load it whenever it changes.
+        // Plain equality: a byte compare. (`.count` on this ~100 KB bridged string walked every character each poll.)
+        if let b64 = j["artworkData"] as? String, b64 != artKey,
+           let d = Data(base64Encoded: b64), let img = NSImage(data: d) {
+            artKey = b64
+            art = img
+            palette = Self.palette(of: img)
+            if let c = NSColor(palette[0]).usingColorSpace(.sRGB) {
+                Tuning.shared.albumHue = OKLCH.hue(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
+            }
+        }
+    }
+
+    /// Firefox (YT Music) sends no artwork to Now Playing. If none has arrived 2 s after a new song, take the best
+    /// match's cover from the iTunes Search API (free, no key).
+    /// Only an exact enough match counts (same artist, and the same album or most of the title's words); a wrong
+    /// cover is worse than the music-note tile.
+    private func lookUpArtworkIfMissing() {
+        let key = "\(title)|\(artist)", title = title, artist = artist, album = album
+        guard !title.isEmpty else { return }
+        func words(_ s: String) -> Set<String> {
+            Set(s.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "*" }.map(String.init).filter { $0.count > 1 && !$0.contains("*") })
+        }
+        func search(_ term: String, _ entity: String) async -> [[String: Any]] {
+            var c = URLComponents(string: "https://itunes.apple.com/search")!
+            c.queryItems = [URLQueryItem(name: "term", value: term), URLQueryItem(name: "entity", value: entity),
+                            URLQueryItem(name: "limit", value: "25")]
+            guard let (data, _) = try? await URLSession.shared.data(from: c.url!) else { return [] }
+            return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["results"] as? [[String: Any]] ?? []
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard self.art == nil, key == "\(self.title)|\(self.artist)" else { return }
+            let a = artist.lowercased()
+            let byArtist = { (r: [String: Any]) in (r["artistName"] as? String)?.lowercased().contains(a) == true }
+            var pick: [String: Any]?
+            if !album.isEmpty {
+                pick = await search("\(artist) \(album)", "album").first {
+                    byArtist($0) && (($0["collectionName"] as? String)?.lowercased().hasPrefix(album.lowercased()) == true)
+                }
+            }
+            if pick == nil {
+                let want = words(title)
+                pick = await search("\(artist) \(title)", "song").first {
+                    let have = words($0["trackName"] as? String ?? "")
+                    return byArtist($0) && !want.isEmpty && Double(want.intersection(have).count) / Double(want.count) >= 0.6
+                }
+            }
+            guard let small = pick?["artworkUrl100"] as? String,
+                  let url = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
+                  let (img, _) = try? await URLSession.shared.data(from: url), let image = NSImage(data: img),
+                  self.art == nil, key == "\(self.title)|\(self.artist)" else { return }
+            self.art = image
+            self.palette = Self.palette(of: image)
+            if let c = NSColor(self.palette[0]).usingColorSpace(.sRGB) {
+                Tuning.shared.albumHue = OKLCH.hue(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
+            }
+        }
+    }
+
+    private func fetchLyrics() {
+        let key = "\(title)|\(artist)"
+        guard key != lyricKey else { return }
+        lyricKey = key
+        lines = []
+        var c = URLComponents(string: "https://lrclib.net/api/search")!
+        c.queryItems = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
+        let duration = self.duration
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: c.url!),
+                  let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  let hit = arr.first(where: { ($0["syncedLyrics"] as? String) != nil && abs(($0["duration"] as? Double ?? 0) - duration) <= 3 }),
+                  let lrc = hit["syncedLyrics"] as? String else { return }
+            let parsed = KaraokeTimeline.parseLRC(lrc)
+            if key == self.lyricKey {
+                self.lines = parsed
+                let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+                self.lineWidths = parsed.map { ($0.text as NSString).size(withAttributes: [.font: font]).width }
+            }
+        }
+    }
+
+    /// Three vivid colours from the artwork: hue buckets weighted by saturation and brightness.
+    static func palette(of img: NSImage) -> [Color] {
+        guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [.purple, .pink, .blue] }
+        let size = 24
+        guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [.purple] }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: size, height: size))
+        let px = ctx.data!.bindMemory(to: UInt8.self, capacity: size * size * 4)
+        var buckets = [(w: Double, r: Double, g: Double, b: Double)](repeating: (0, 0, 0, 0), count: 12)
+        for i in 0..<(size * size) {
+            let r = Double(px[i * 4]) / 255, g = Double(px[i * 4 + 1]) / 255, b = Double(px[i * 4 + 2]) / 255
+            let c = NSColor(red: r, green: g, blue: b, alpha: 1)
+            let w = c.saturationComponent * c.brightnessComponent + 0.02
+            let k = min(11, Int(c.hueComponent * 12))
+            buckets[k] = (buckets[k].w + w, buckets[k].r + r * w, buckets[k].g + g * w, buckets[k].b + b * w)
+        }
+        let top = buckets.sorted { $0.w > $1.w }.prefix(3).filter { $0.w > 0 }
+        let colors = top.map { b -> Color in
+            let c = NSColor(red: b.r / b.w, green: b.g / b.w, blue: b.b / b.w, alpha: 1)
+            // lift dull colours so the glow reads on a dark desktop
+            return Color(nsColor: NSColor(hue: c.hueComponent, saturation: max(c.saturationComponent, 0.45),
+                                          brightness: max(c.brightnessComponent, 0.75), alpha: 1))
+        }
+        return colors.count >= 3 ? colors : colors + [.purple, .pink, .blue].prefix(3 - colors.count)
+    }
+}
