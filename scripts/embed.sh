@@ -17,7 +17,8 @@ PATH=$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/
 command -v cargo >/dev/null || { echo "error: cargo not found; install Rust from https://rustup.rs"; exit 1; }
 
 mkdir -p "$C/MacOS" "$C/Resources" "$C/Frameworks"
-cargo build --release --quiet --manifest-path "$ROOT/Liqviz/Separator/Cargo.toml"
+# Error messages carry source paths; write the home folder as ~ so the binary does not carry the builder's username.
+RUSTFLAGS="--remap-path-prefix=$HOME=~" cargo build --release --quiet --manifest-path "$ROOT/Liqviz/Separator/Cargo.toml"
 cp "$ROOT/Liqviz/Separator/target/release/liqviz-stems" "$C/MacOS/liqviz-stems"
 cp "$AUDIO" "$C/MacOS/liqviz-audio"
 cp "$MODEL" "$C/Resources/stemgenrt-independent.onnx"
