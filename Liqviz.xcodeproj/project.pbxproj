@@ -33,6 +33,11 @@
 			path = AudioHelper;
 			sourceTree = "<group>";
 		};
+		A1000000000000000000E003 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,6 +71,7 @@
 			children = (
 				A1000000000000000000E001 /* App */,
 				A1000000000000000000E002 /* AudioHelper */,
+				A1000000000000000000E003 /* Shared */,
 				A1000000000000000000D003 /* Info.plist */,
 			);
 			path = Liqviz;
@@ -99,6 +105,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A1000000000000000000E001 /* App */,
+				A1000000000000000000E003 /* Shared */,
 			);
 			name = Liqviz;
 			productName = Liqviz;
@@ -118,6 +125,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A1000000000000000000E002 /* AudioHelper */,
+				A1000000000000000000E003 /* Shared */,
 			);
 			name = "liqviz-audio";
 			productName = "liqviz-audio";

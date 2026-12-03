@@ -25,7 +25,7 @@ final class Player: ObservableObject {
     @Published private(set) var playing = false
     /// The pointer is over the notch and glass: the glass shows playback controls.
     @Published var hovering = false
-    /// The app that is playing (Spotify, or Firefox for YT Music).
+    /// The app that is playing, as reported by Now Playing.
     private var sourceApp = ""
     private var lastPlaying = Date()
     /// Nothing has played for 3 s (animations paused).

@@ -4,8 +4,8 @@ Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome
 merges every change into `main`; nobody else can push to it.
 
 ## Before you start
-- **Bugs:** open an issue with the bug template. Include your Mac, macOS version, the player (Spotify or YouTube
-  Music in Firefox), what you expected and what happened. Logs help: `~/Library/Logs/Liqviz/`.
+- **Bugs:** open an issue with the bug template. Include your Mac, macOS version, the player (Spotify, Apple Music,
+  or music in Firefox, Safari or Chrome), what you expected and what happened. Logs help: `~/Library/Logs/Liqviz/`.
 - **Features or larger changes:** open an issue first, so we can agree on the idea before you spend time on code.
 - **Small fixes** (typos, an obvious bug): send a pull request directly.
 
@@ -44,7 +44,8 @@ Liqviz/
     Helpers.swift       starts and stops the two helper processes
     KaraokeTimeline.swift, OKLCH.swift   pure logic, covered by tests
     Support.swift       shared constants, notch geometry, the visualizer list
-  AudioHelper/    liqviz-audio: taps Spotify or Firefox and streams the audio to the separator
+  Shared/         capture allowlist shared by the app, audio helper and tests
+  AudioHelper/    liqviz-audio: taps supported players and browsers and streams the audio to the separator
   Separator/      liqviz-stems (Rust): live stem separation with the StemgenRT model
   Icon/           the app and menu bar icons, drawn in code (make-icon.swift)
   Tests/          plain-Swift tests

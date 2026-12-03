@@ -11,10 +11,10 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Liqviz needs two permissions").font(.title2.weight(.semibold))
-            Text("macOS lets you switch these on only in System Settings. Each row gets a tick once it works.")
+            Text("Enable recording in System Settings. The audio row shows Working once a supported player connects; a missing tick can also mean it is waiting for a player.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             permission("waveform", "System Audio Recording",
-                       "Lets the visualizer hear the music playing in Spotify or Firefox. macOS may also ask you directly the first time.",
+                       "Lets the visualizer hear \(AudioSources.names). macOS may also ask you directly the first time.",
                        "Privacy_AudioCapture", ok: audioOK) {}
             permission("rectangle.dashed", "Screen Recording",
                        "Lets the glass show a blurred view of what is behind it. Nothing is saved or sent anywhere.",

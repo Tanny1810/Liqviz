@@ -68,5 +68,39 @@ expect("different title: different song",
 expect("length unknown (0) then known: different song, so lyrics load once it arrives",
        LyricTrack(title: "Fix You", artist: "Coldplay", duration: 0).sameSong(as: album), false)
 
+// MARK: - Audio sources: include browser helpers, exclude unrelated apps and ambiguous WebKit owners
+
+for bundle in ["com.spotify.client", "org.mozilla.firefox", "com.apple.Music", "com.apple.Safari", "com.google.Chrome",
+               "com.google.Chrome.helper", "org.mozilla.firefox.plugin-container"] {
+    expect("audio source: \(bundle)", AudioSources.matches(bundle), true)
+}
+for bundle in ["", "net.whatsapp.WhatsApp", "com.apple.SafariTechnologyPreview", "com.google.Chromecast",
+               "other.com.google.Chrome", "com.apple.WebKit.GPU", "com.apple.WebKit.WebContent"] {
+    expect("unrelated audio excluded: \(bundle)", AudioSources.matches(bundle), false)
+}
+expect("WebKit GPU needs ownership", AudioSources.isWebKit("com.apple.WebKit.GPU"), true)
+expect("WebKit web content needs ownership", AudioSources.isWebKit("com.apple.WebKit.WebContent"), true)
+expect("other WebKit services are not audio sources", AudioSources.isWebKit("com.apple.WebKit.Networking"), false)
+let coalition = """
+pid/123 = {
+    bundle ID = unrelated.outside.coalition
+    resource coalition = {
+        ID = 799
+        bundle ID = com.apple.Safari
+    }
+    jetsam coalition = {
+        bundle ID = another.owner
+    }
+}
+"""
+expect("Safari XPC owner comes from resource coalition", AudioSources.coalitionBundleID(coalition), "com.apple.Safari")
+expect("Safari-owned WebKit allowed", AudioSources.matches(AudioSources.coalitionBundleID(coalition) ?? ""), true)
+expect("another app's WebKit excluded",
+       AudioSources.matches(AudioSources.coalitionBundleID(coalition.replacingOccurrences(of: "com.apple.Safari", with: "net.whatsapp.WhatsApp")) ?? ""), false)
+expect("unavailable ownership fails closed", AudioSources.coalitionBundleID("permission denied"), nil)
+expect("empty resource coalition ignores later IDs",
+       AudioSources.coalitionBundleID("resource coalition = {\n}\nbundle ID = com.apple.Safari"), nil)
+expect("empty bundle ID fails closed", AudioSources.coalitionBundleID("resource coalition = {\nbundle ID = \n}"), nil)
+
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
