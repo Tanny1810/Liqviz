@@ -166,6 +166,28 @@ near("speed-only update preserves position at the switch", variableSpeed.positio
 
 // MARK: - Adapter subprocess deadline
 
+let preciseTiming = PlaybackTiming(snapshot: [
+    "elapsedTimeMicros": 4_950_332.0, "durationMicros": 260_826_000.0, "timestampEpochMicros": 1_000_716_257.0
+])
+near("precise playback elapsed remains in seconds", preciseTiming.elapsed, 4.950332)
+near("precise duration remains in seconds for lyric matching", preciseTiming.duration, 260.826)
+near("timestamp keeps its fractional second", preciseTiming.timestamp?.timeIntervalSince1970 ?? 0, 1000.716257)
+let legacyTiming = PlaybackTiming(snapshot: [
+    "elapsedTime": 4.950332, "duration": 260.826, "timestamp": "1970-01-01T00:16:40Z"
+])
+near("previous adapter elapsed still works", legacyTiming.elapsed, 4.950332)
+near("previous adapter timestamp still works", legacyTiming.timestamp?.timeIntervalSince1970 ?? 0, 1000)
+let fractionalTiming = PlaybackTiming(snapshot: ["timestamp": "1970-01-01T00:16:40.716257Z"])
+near("fractional ISO timestamp still works", fractionalTiming.timestamp?.timeIntervalSince1970 ?? 0, 1000.716257)
+let frameTime = Date(timeIntervalSince1970: 1000.8)
+var preciseClock = PlaybackClock()
+preciseClock.update(elapsed: preciseTiming.elapsed, timestamp: preciseTiming.timestamp, playing: true, at: frameTime)
+expect("fractional anchor keeps the following lyric from appearing early",
+       KaraokeTimeline.state(times: [0, 5.5], at: preciseClock.position(at: frameTime), lead: 0).current, 0)
+let preciseResponse = AdapterProcess.snapshot(arguments: ["-e",
+    "print '{\"precise\":true}' if exists $ENV{MEDIAREMOTEADAPTER_OPTION_micros}"])
+expect("metadata and queue reads request precise adapter timing", preciseResponse?["precise"] as? Bool, true)
+
 let adapterStart = Date()
 expect("a hung adapter returns no snapshot", AdapterProcess.run(arguments: ["-e", "$SIG{TERM} = 'IGNORE'; sleep 10"], timeout: 0.15), nil)
 expect("a hung adapter returns promptly", Date().timeIntervalSince(adapterStart) < 1, true)

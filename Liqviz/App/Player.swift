@@ -76,7 +76,7 @@ final class Player: ObservableObject {
         pollRunning = true
         let revision = snapshotRevision
         Task.detached {
-            let json = Self.readSnapshot()
+            let json = AdapterProcess.snapshot(arguments: [adapterScript, adapterFramework, "get"])
             await MainActor.run {
                 defer { self.pollRunning = false }
                 if self.snapshotRevision == revision, let json { self.apply(json) }
@@ -84,23 +84,18 @@ final class Player: ObservableObject {
         }
     }
 
-    nonisolated private static func readSnapshot() -> [String: Any]? {
-        guard let data = AdapterProcess.run(arguments: [adapterScript, adapterFramework, "get"]) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    }
-
     private func apply(_ j: [String: Any]) {
         let title = j["title"] as? String ?? ""
         let artist = j["artist"] as? String ?? ""
         album = j["album"] as? String ?? ""
-        duration = j["duration"] as? Double ?? 0
+        let timing = PlaybackTiming(snapshot: j)
+        duration = timing.duration
         let nowPlaying = j["playing"] as? Bool ?? false
         let source = j["bundleIdentifier"] as? String ?? sourceApp
         let sourceChanged = source != sourceApp
         let now = Date()
         var updatedClock = clock
-        updatedClock.update(elapsed: j["elapsedTime"] as? Double ?? 0,
-                            timestamp: (j["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) },
+        updatedClock.update(elapsed: timing.elapsed, timestamp: timing.timestamp,
                             playing: nowPlaying, at: now,
                             reset: title != self.title || artist != self.artist || sourceChanged,
                             rate: j["playbackRate"] as? Double)

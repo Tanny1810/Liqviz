@@ -46,6 +46,29 @@ struct KaraokeState: Equatable {
     let next: Int?
 }
 
+/// Playback timing from either the precise adapter snapshot or its older seconds-based response.
+struct PlaybackTiming {
+    let elapsed: Double
+    let duration: Double
+    let timestamp: Date?
+
+    init(snapshot: [String: Any]) {
+        func seconds(_ key: String) -> Double {
+            if let micros = snapshot[key + "Micros"] as? Double { return micros / 1_000_000 }
+            return snapshot[key] as? Double ?? 0
+        }
+        elapsed = seconds("elapsedTime")
+        duration = seconds("duration")
+        if let micros = snapshot["timestampEpochMicros"] as? Double, micros.isFinite {
+            timestamp = Date(timeIntervalSince1970: micros / 1_000_000)
+        } else if let raw = snapshot["timestamp"] as? String {
+            timestamp = try? Date.ISO8601FormatStyle(includingFractionalSeconds: raw.contains(".")).parse(raw)
+        } else {
+            timestamp = nil
+        }
+    }
+}
+
 /// Interpolates an elapsed-time/timestamp pair without counting time spent paused as playback.
 struct PlaybackClock: Equatable {
     private(set) var playing = false
