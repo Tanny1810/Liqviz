@@ -102,13 +102,18 @@ struct SettingsView: View {
                 row("Glow", "Brightness of the line and the halo around it.", bind(\.glow), 0...3, fmt: "%.2f")
             }
             Section("Disappear when nothing plays") {
-                row("Wait before melting (s)", "Seconds with nothing playing before the glass melts away. Playing a song or hovering the notch brings it back.", $t.awayAfter, 3...120, fmt: "%.0f")
-                row("Melt length (s)", "How long the melt takes.", $t.meltTime, 0.3...5, fmt: "%.1f")
-                control("Direction", "Inward: the glass pinches toward the centre as it sags. Outward: it spreads sideways.") {
-                    Picker("", selection: $t.meltOutward) {
-                        Text("Inward").tag(false); Text("Outward").tag(true)
+                Picker("Disappear style", selection: $t.disappearStyle) {
+                    ForEach(DisappearStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                }.accessibilityIdentifier("disappear-style")
+                row("Wait before hiding (s)", "Seconds with nothing playing before the glass hides. Playing a song or hovering the notch brings it back.", $t.awayAfter, 3...120, fmt: "%.0f")
+                row("Animation length (s)", "How long the disappear animation takes.", $t.meltTime, 0.3...5, fmt: "%.1f")
+                if t.disappearStyle == .meltAway {
+                    control("Direction", "Inward pinches the glass toward the centre as it sags. Outward makes it spread sideways.") {
+                        Picker("", selection: $t.meltOutward) {
+                            Text("Inward").tag(false); Text("Outward").tag(true)
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
                     }
-                    .pickerStyle(.segmented).labelsHidden()
                 }
             }
             Section("Saved looks") {

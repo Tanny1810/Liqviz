@@ -31,6 +31,9 @@ struct NotchGeometry {
     /// Notch centre minus screen centre (pt); on some Macs the notch sits half a point off centre.
     var centerOffset: CGFloat = 0
 
+    var glassWidth: CGFloat { notchWidth + 102 }
+    var renderWidth: CGFloat { min(windowSize.width, glassWidth + 64 + 2 * abs(centerOffset)) }
+
     /// The built-in display's notch; a 200 × 32 pt stand-in on a screen without one.
     static func current() -> NotchGeometry {
         let s = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main!

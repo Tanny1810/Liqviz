@@ -21,6 +21,7 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         self.window = window
         guard stream == nil, let screen = window.screen else { return }
         let frame = window.frame, sf = screen.frame, scale = screen.backingScaleFactor
+        let width = min(frame.width, NotchGeometry.current().renderWidth)
         let did = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         Task {
             do {
@@ -30,8 +31,9 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
                 let mine = content.windows.filter { $0.owningApplication?.processID == getpid() }
                 let filter = SCContentFilter(display: display, excludingWindows: mine)
                 let cfg = SCStreamConfiguration()
-                cfg.sourceRect = CGRect(x: frame.minX - sf.minX, y: sf.maxY - frame.maxY, width: frame.width, height: glassBand)
-                cfg.width = Int(frame.width * scale)
+                cfg.sourceRect = CGRect(x: frame.midX - sf.minX - width / 2, y: sf.maxY - frame.maxY,
+                                        width: width, height: glassBand)
+                cfg.width = Int((width * scale).rounded())
                 cfg.height = Int(glassBand * scale)
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: 30)   // the menu bar behind rarely moves
                 cfg.pixelFormat = kCVPixelFormatType_32BGRA

@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+enum DisappearStyle: String, CaseIterable {
+    case meltAway, intoNotch
+
+    var label: String { self == .intoNotch ? "Into notch" : "Melt away" }
+}
+
 /// The visualizer's look, edited in Settings and saved in UserDefaults (keys "t.*").
 final class Tuning: ObservableObject {
     static let shared = Tuning()
@@ -11,7 +17,8 @@ final class Tuning: ObservableObject {
         "maxIn": [8.3, 8.3, 8.3, 9.8], "lineWidth": [3, 3, 3, 3], "glow": [1.14, 1.14, 1.14, 0.76],
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
-        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false]) { a, _ in a }
+        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
+         "disappearStyle": DisappearStyle.meltAway.rawValue]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -44,6 +51,10 @@ final class Tuning: ObservableObject {
         didSet { ud.set(meltOutward, forKey: "t.meltOutward") }
     }
 
+    @Published var disappearStyle = DisappearStyle(rawValue: UserDefaults.standard.string(forKey: "t.disappearStyle") ?? "") ?? .meltAway {
+        didSet { ud.set(disappearStyle.rawValue, forKey: "t.disappearStyle") }
+    }
+
     private func save(_ k: String, _ v: [Double]) { ud.set(v, forKey: "t.f." + k) }
 
     private init() {
@@ -67,7 +78,8 @@ final class Tuning: ObservableObject {
     private var look: [String: Any] {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
-         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward]
+         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
+         "disappearStyle": disappearStyle.rawValue]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -101,6 +113,7 @@ final class Tuning: ObservableObject {
         awayAfter = l["awayAfter"] as? Double ?? awayAfter
         meltTime = l["meltTime"] as? Double ?? meltTime
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
+        if let raw = l["disappearStyle"] as? String, let style = DisappearStyle(rawValue: raw) { disappearStyle = style }
     }
 
     /// The colours drawn. Balanced and Album: four hues 90° apart at equal perceived lightness and chroma

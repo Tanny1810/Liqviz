@@ -2,19 +2,27 @@
 
 import SwiftUI
 
-/// Root view. Nothing playing for a while (Settings → Disappear): the glass melts away (ease in); it springs back
-/// on play or hover.
+/// Root view. The selected idle animation hides the glass until playback or hover returns.
 struct NotchView: View {
     @EnvironmentObject var player: Player
+    @ObservedObject private var tuning = Tuning.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let geo = NotchGeometry.current()
     var body: some View {
         GlassView(geo: geo, visualizer: player.visualizer)
             .frame(width: windowSize.width, height: windowSize.height, alignment: .top)
-            .modifier(Melt(m: gone ? 1 : 0, geo: geo))
-            .animation(gone ? .easeIn(duration: Tuning.shared.meltTime) : .spring(duration: 0.9, bounce: 0.3), value: gone)
+            .modifier(Disappear(progress: gone ? 1 : 0, geo: geo, style: tuning.disappearStyle, outward: tuning.meltOutward))
+            .animation(disappearAnimation, value: gone)
     }
 
     private var gone: Bool { player.away && !player.hovering }
+
+    private var disappearAnimation: Animation? {
+        if tuning.disappearStyle == .intoNotch {
+            return reduceMotion ? nil : .easeInOut(duration: tuning.meltTime)
+        }
+        return gone ? .easeIn(duration: tuning.meltTime) : .spring(duration: 0.9, bounce: 0.3)
+    }
 }
 
 /// Clear glass over the live captured backdrop (Backdrop). It wraps the hardware notch (black only over the notch
@@ -29,6 +37,7 @@ struct GlassView: View {
     var body: some View {
         let bodyW = geo.notchWidth + 90, bh = geo.notchHeight, arm: CGFloat = 6
         let W = bodyW + 2 * arm
+        let renderWidth = geo.renderWidth
         let hasLyrics = !player.lines.isEmpty
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
@@ -39,21 +48,25 @@ struct GlassView: View {
             ZStack(alignment: .top) {
                 Group {
                     if let img = backdrop.image {
-                        Image(decorative: img, scale: 2).resizable()
+                        Image(decorative: img, scale: 1).resizable()
                     } else {
-                        Color.gray.opacity(0.3)
+                        Color(white: 0.22)
                     }
                 }
-                .frame(width: windowSize.width, height: glassBand)
+                .frame(width: renderWidth, height: glassBand)
                 .layerEffect(ShaderLibrary.default.laneRim(
                     // Black exactly over the real notch, 1 pt wider each side so both lit seams land on real
                     // pixels (the cut-out has none).
-                    .float4(Float(windowSize.width / 2 + geo.centerOffset), Float(geo.notchWidth + 2), Float(bh), 10),
+                    .float4(Float(renderWidth / 2 + geo.centerOffset), Float(geo.notchWidth + 2), Float(bh), 10),
                     .float4(Float(W), Float(H), 18, Float(arm)),
                     .float4(audio.x, audio.y, audio.z, audio.w),
                     .floatArray(calm ? [Float](repeating: 0, count: 96) : StemFeed.outline(st)),
                     .color(player.palette[0]),
                     .floatArray(calm ? [0] : st)), maxSampleOffset: CGSize(width: 32, height: 32))
+                .opacity(backdrop.image == nil ? 0.18 : 1)
+                UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+                    .fill(.black).frame(width: geo.notchWidth + 2, height: bh)
+                    .offset(x: geo.centerOffset).allowsHitTesting(false)
                 ClosedBody(geo: geo)
                 Group {
                     if player.hovering {
@@ -124,21 +137,40 @@ struct MediaControls: View {
     }
 }
 
-/// The melt: bends the glass (Shaders.metal `melt`), blurs and fades it. Animatable, so SwiftUI draws frames only
-/// while the melt runs; the paused clock keeps everything else still.
-struct Melt: ViewModifier, Animatable {
-    var m: Double
+/// Runs the idle transition on the rendered glass, even when the visualizer clock is paused.
+struct Disappear: ViewModifier, Animatable {
+    var progress: Double
     let geo: NotchGeometry
-    var animatableData: Double { get { m } set { m = newValue } }
+    let style: DisappearStyle
+    let outward: Bool
+
+    var animatableData: Double { get { progress } set { progress = newValue } }
+
     func body(content: Content) -> some View {
-        let fade = min(1, max(0, (m - 0.3) / 0.7))
-        content
-            .distortionEffect(ShaderLibrary.default.melt(
-                .float4(Float(windowSize.width / 2 + geo.centerOffset), Float(geo.notchHeight), Float(geo.notchWidth + 102),
-                        Tuning.shared.meltOutward ? 1 : 0),
-                .float(Float(m))), maxSampleOffset: CGSize(width: 260, height: 60), isEnabled: abs(m) > 0.001)
-            .blur(radius: max(0, m) * 5)
-            .opacity(1 - fade * fade * (3 - 2 * fade))
+        let fade = min(1, max(0, (progress - 0.3) / 0.7))
+        let opacity = 1 - fade * fade * (3 - 2 * fade)
+        if style == .intoNotch {
+            let pull = min(1, max(0, progress))
+            let targetWidth = (geo.notchWidth - 4) / geo.glassWidth
+            let anchor = UnitPoint(x: 0.5 + geo.centerOffset / windowSize.width, y: 0)
+            content
+                .scaleEffect(x: 1 - (1 - targetWidth) * pull, y: 1 - 0.87 * pull, anchor: anchor)
+                .offset(y: -geo.notchHeight * 0.18 * pull)
+                .blur(radius: pull * 5)
+                .overlay(alignment: .top) {
+                    UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+                        .fill(.black).frame(width: geo.notchWidth + 2, height: geo.notchHeight)
+                        .offset(x: geo.centerOffset).allowsHitTesting(false)
+                }
+                .opacity(opacity)
+        } else {
+            content
+                .distortionEffect(ShaderLibrary.default.melt(
+                    .float4(Float(windowSize.width / 2 + geo.centerOffset), Float(geo.notchHeight), Float(geo.glassWidth), outward ? 1 : 0),
+                    .float(Float(progress))), maxSampleOffset: CGSize(width: 260, height: 60), isEnabled: abs(progress) > 0.001)
+                .blur(radius: max(0, progress) * 5)
+                .opacity(opacity)
+        }
     }
 }
 

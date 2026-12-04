@@ -54,10 +54,12 @@ strand that moves only with its own part. When the music stops, the glass melts 
 
 **Glass**
 - Clear glass wraps the notch and hangs just below it. It shows what is behind it (your wallpaper, windows, the
-  menu bar), bent at its edges like thick glass, with faint colour fringes.
+  menu bar) with the original glass refraction when Screen Recording is allowed. Without a live frame, a
+  light transparent tint keeps the desktop visible.
 - Its lower edge follows the outermost strand, so the glass itself moves with the music.
-- **Melt away:** after 15 s with nothing playing, the glass pinches, sags, blurs and fades until only the notch is
-  left. It springs back when music plays, or when you point at the notch.
+- **Disappear:** after 15 s with nothing playing, the glass hides. Choose **Melt away** for the original
+  downward animation or **Into notch** to have the glass narrow and tuck upward in one motion. It follows
+  the same path in reverse when music plays or you point at the notch.
 
 **Controls**
 - Point at the notch: previous, play/pause and next appear in the glass.
@@ -73,7 +75,7 @@ strand that moves only with its own part. When the music stops, the glass melts 
   (thickness, glow). Every setting has a (?) that explains it.
 - Colour schemes: **Custom** (your colours), **Balanced** (four hues 90° apart at equal perceived brightness, with
   a base-hue slider), or **Album** (Balanced, built around the cover's main colour, so it changes with each song).
-- Disappear: how long to wait before melting, how long the melt takes, inward or outward.
+- Disappear: style, wait time, animation length and direction for Melt away.
 - **Saved looks:** name the current settings, then load or delete them later. Reset to defaults any time.
 - Launch at login, from the menu bar.
 
@@ -116,8 +118,8 @@ update, because Liqviz is not signed with a paid Apple Developer ID.
 
 ## Privacy
 - Audio is captured only from Spotify and Firefox, and it is analysed on your Mac. It never leaves it.
-- The screen behind the glass (a 130-point band at the top) is captured only to draw the glass. It is not saved or
-  sent anywhere.
+- Refracted glass reads a narrow strip behind the notch with Screen Recording permission. Liqviz processes
+  those frames locally and does not save or send them.
 - Over the internet, Liqviz sends only the song's title, artist, album and length: to LRCLIB for lyrics, and to the
   iTunes Search API for missing cover art. No accounts, no analytics.
 
