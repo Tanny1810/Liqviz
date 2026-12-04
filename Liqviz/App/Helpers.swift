@@ -9,7 +9,7 @@ final class Helpers {
     private var stopping = false
 
     func start(stems on: Bool) {
-        audio = launch("liqviz-audio", ["spotify,firefox", logDir.appendingPathComponent("audio.log").path]) { [weak self] in
+        audio = launch("liqviz-audio", [AudioSources.bundleIDs.joined(separator: ","), logDir.appendingPathComponent("audio.log").path]) { [weak self] in
             self?.audio = nil
         }
         setStems(on)
