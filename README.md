@@ -53,9 +53,8 @@ strand that moves only with its own part. When the music stops, the glass melts 
 - The voice strand also makes the current lyric line glow and swell slightly as the singer pushes.
 
 **Glass**
-- Clear glass wraps the notch and hangs just below it. It shows what is behind it (your wallpaper, windows, the
-  menu bar) with the original glass refraction when Screen Recording is allowed. Without a live frame, a
-  light transparent tint keeps the desktop visible.
+- Frosted glass wraps the notch and hangs just below it. Desktop colors and shapes show through softly while
+  lyrics stay clear. With Screen Recording allowed, the rim also refracts the softened backdrop.
 - Its lower edge follows the outermost strand, so the glass itself moves with the music.
 - **Disappear:** after 15 s with nothing playing, the glass hides. Choose **Melt away** for the original
   downward animation or **Into notch** to have the glass narrow and tuck upward in one motion. It follows

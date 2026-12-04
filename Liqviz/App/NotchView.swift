@@ -41,11 +41,19 @@ struct GlassView: View {
         let hasLyrics = !player.lines.isEmpty
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
+        let frostSize = CGSize(width: W - 2, height: bh + H - 1)
         TimelineView(.drawClock) { tl in
             let t = Float(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
             let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves)
             let audio = calm ? SIMD4<Float>(0, 0.5, 0, t) : StemFeed.shared.audio4(t)
             ZStack(alignment: .top) {
+                if backdrop.image == nil {
+                    FrostedBackdrop(size: frostSize)
+                        .frame(width: frostSize.width, height: frostSize.height)
+                        .offset(x: geo.centerOffset)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 Group {
                     if let img = backdrop.image {
                         Image(decorative: img, scale: 1).resizable()
