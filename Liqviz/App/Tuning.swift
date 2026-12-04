@@ -12,7 +12,8 @@ final class Tuning: ObservableObject {
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
         ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
-         "animateLyrics": true, "lyricDelay": 0.0]) { a, _ in a }
+         "animateLyrics": true, "lyricDelay": 0.0,
+         "rightSlot": RightSlotContent.playbackModes.rawValue, "handoffStyle": HandoffStyle.throughNotch.rawValue]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -34,6 +35,12 @@ final class Tuning: ObservableObject {
     @Published var baseHue: Double { didSet { ud.set(baseHue, forKey: "t.f.baseHue") } }
     /// The artwork's main OKLCH hue in degrees; set by Player.
     var albumHue: Double = 30
+    @Published var rightSlot = RightSlotContent(rawValue: UserDefaults.standard.string(forKey: "t.rightSlot") ?? "") ?? .playbackModes {
+        didSet { ud.set(rightSlot.rawValue, forKey: "t.rightSlot") }
+    }
+    @Published var handoffStyle = HandoffStyle(rawValue: UserDefaults.standard.string(forKey: "t.handoffStyle") ?? "") ?? .throughNotch {
+        didSet { ud.set(handoffStyle.rawValue, forKey: "t.handoffStyle") }
+    }
     @Published var lyricDelay = min(3, max(-3, UserDefaults.standard.double(forKey: "t.lyricDelay"))) {
         didSet { ud.set(lyricDelay, forKey: "t.lyricDelay") }
     }
@@ -76,7 +83,8 @@ final class Tuning: ObservableObject {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
          "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
-         "animateLyrics": animateLyrics, "lyricDelay": lyricDelay]
+         "animateLyrics": animateLyrics, "lyricDelay": lyricDelay,
+         "rightSlot": rightSlot.rawValue, "handoffStyle": handoffStyle.rawValue]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -112,6 +120,8 @@ final class Tuning: ObservableObject {
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
         animateLyrics = l["animateLyrics"] as? Bool ?? animateLyrics
         lyricDelay = min(3, max(-3, l["lyricDelay"] as? Double ?? lyricDelay))
+        if let raw = l["rightSlot"] as? String, let content = RightSlotContent(rawValue: raw) { rightSlot = content }
+        if let raw = l["handoffStyle"] as? String, let style = HandoffStyle(rawValue: raw) { handoffStyle = style }
     }
 
     /// The colours drawn. Balanced and Album: four hues 90° apart at equal perceived lightness and chroma

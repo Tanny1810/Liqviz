@@ -18,14 +18,31 @@ final class Player: ObservableObject {
             Helpers.shared.setStems(visualizer.usesStems)
         }
     }
-    /// Each lyric line's width at the rendered base font size.
+    /// Each lyric line's width at the rendered base font size (for shrink-then-slide).
     var lineWidths: [CGFloat] = []
-    @Published private var clock = PlaybackClock()
-    private var pollRunning = false
+    @Published private(set) var playbackModes = PlaybackModes()
+    @Published private(set) var pendingMode: PlaybackMode?
+    private var modeRevision = 0
     private var snapshotRevision = 0
+    var modeCommandPending: Bool { pendingMode != nil }
+    @Published private(set) var modeError: String?
+    // Fallback for players/adapters that omit live mode metadata; reported state always takes precedence.
+    @Published private(set) var requestedMode: PlaybackMode?
+    var displayedMode: PlaybackMode? { pendingMode ?? playbackModes.reportedMode ?? requestedMode }
+    @Published private var clock = PlaybackClock()
     @Published private(set) var playing = false
     /// The pointer is over the notch and glass: the glass shows playback controls.
     @Published var hovering = false
+    @Published var hoveringArtwork = false
+    @Published var hoveringNextArtwork = false
+    @Published private(set) var nextTrack: UpcomingTrack?
+    private(set) var nextArtwork: NSImage?
+    @Published private(set) var handoff: TrackHandoff?
+    private(set) var handoffArtwork: NSImage?
+    private(set) var outgoingArtwork: NSImage?
+    private var currentItemID: String?
+    private var previousRequestedAt: Date?
+    private var pollRunning = false
     /// The app that is playing, as reported by Now Playing.
     private var sourceApp = ""
     private var lastPlaying = Date()
@@ -39,13 +56,15 @@ final class Player: ObservableObject {
     private var artKey = ""
     private var album = ""
 
-    /// Sends a MediaRemote command to the playing app (2 play/pause, 4 next, 5 previous), then refreshes.
+    /// Sends a transport command to the playing app, then refreshes.
     func send(_ command: Int) {
         guard !adapterScript.isEmpty else { return }
-        snapshotRevision += 1
+        snapshotRevision += 1 // a queue read started before this transport action is stale
+        if command == 5 { previousRequestedAt = Date() }
+        if command == 4 { previousRequestedAt = nil }
         if command == 2 {
             clock.setPlaying(!playing, at: Date())
-            playing = clock.playing
+            playing = clock.playing   // show the new state at once; the next poll confirms it
         }
         Task.detached {
             let p = Process()
@@ -54,7 +73,64 @@ final class Player: ObservableObject {
             do { try p.run(); p.waitUntilExit() }
             catch { NSLog("Playback command: \(error)") }
             try? await Task.sleep(for: .milliseconds(400))
-            await MainActor.run { self.poll() }
+            await MainActor.run {
+                self.poll()
+            }
+        }
+    }
+
+    func cyclePlaybackMode() {
+        guard !adapterScript.isEmpty, !modeCommandPending,
+              let next = playbackModes.next(after: displayedMode) else { return }
+        let commands = playbackModes.commands(for: next)
+        let source = sourceApp
+        modeRevision += 1
+        snapshotRevision += 1
+        let revision = modeRevision
+        pendingMode = next // immediate feedback while Music acknowledges the requested mode
+        modeError = nil
+        Task.detached {
+            var success = true
+            for command in commands {
+                guard await self.modeRevision == revision else { return }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+                process.arguments = [adapterScript, adapterFramework] + command
+                do {
+                    try process.run()
+                    process.waitUntilExit()
+                    if process.terminationStatus != 0 { success = false; break }
+                } catch { success = false; break }
+            }
+            var confirmed: [String: Any]?
+            if success {
+                let deadline = ContinuousClock.now + .seconds(1)
+                repeat {
+                    guard await self.modeRevision == revision else { return }
+                    if let snapshot = Self.readSnapshot() {
+                        if let reportedSource = snapshot["bundleIdentifier"] as? String, reportedSource != source {
+                            await MainActor.run { if self.modeRevision == revision { self.apply(snapshot) } }
+                            return
+                        }
+                        if snapshot["bundleIdentifier"] as? String == source,
+                           PlaybackModes(snapshot: snapshot).confirms(next) { confirmed = snapshot; break }
+                    }
+                    try? await Task.sleep(for: .milliseconds(40))
+                } while ContinuousClock.now < deadline
+                success = confirmed != nil
+            }
+            let succeeded = success
+            let snapshot = confirmed
+            await MainActor.run {
+                guard self.modeRevision == revision else { return }
+                self.modeRevision += 1
+                self.snapshotRevision += 1 // discard polls that began before this acknowledgement
+                if let snapshot { self.apply(snapshot) }
+                self.requestedMode = succeeded ? next : nil
+                self.pendingMode = nil
+                self.modeError = succeeded ? nil : "Could not change playback mode. Try again."
+                if !succeeded { self.poll() }
+            }
         }
     }
 
@@ -75,16 +151,35 @@ final class Player: ObservableObject {
         guard !adapterScript.isEmpty, !pollRunning else { return }
         pollRunning = true
         let revision = snapshotRevision
+        let includeQueue = Tuning.shared.rightSlot == .upNext
+        if !includeQueue && nextTrack != nil { nextArtwork = nil; nextTrack = nil }
         Task.detached {
-            let json = AdapterProcess.snapshot(arguments: [adapterScript, adapterFramework, "get"])
+            let json = Self.readSnapshot(includeQueue: includeQueue)
             await MainActor.run {
-                defer { self.pollRunning = false }
-                if self.snapshotRevision == revision, let json { self.apply(json) }
+                self.pollRunning = false
+                guard self.snapshotRevision == revision else { return }
+                if let json { self.apply(json) }
+                else { self.nextArtwork = nil; self.nextTrack = nil }
             }
         }
     }
 
+    nonisolated private static func readSnapshot(includeQueue: Bool = false) -> [String: Any]? {
+        let arguments = [adapterScript, adapterFramework, includeQueue ? "get_queue" : "get"]
+        if let snapshot = AdapterProcess.snapshot(arguments: arguments) {
+            return snapshot
+        }
+        // Keep metadata and controls available with an older adapter or a stalled queue lookup.
+        if includeQueue, var fallback = readSnapshot() {
+            fallback["upNext"] = NSNull()
+            return fallback
+        }
+        return nil
+    }
+
     private func apply(_ j: [String: Any]) {
+        let modes = PlaybackModes(snapshot: j)
+        if modes != playbackModes { playbackModes = modes }
         let title = j["title"] as? String ?? ""
         let artist = j["artist"] as? String ?? ""
         album = j["album"] as? String ?? ""
@@ -93,11 +188,58 @@ final class Player: ObservableObject {
         let nowPlaying = j["playing"] as? Bool ?? false
         let source = j["bundleIdentifier"] as? String ?? sourceApp
         let sourceChanged = source != sourceApp
+        let itemID = UpcomingTrack.identifier(j["contentItemIdentifier"])
+        let itemChanged = itemID != currentItemID
         let now = Date()
+        let incomingNext = UpNextSnapshot(snapshot: j)?.next
+        let requestedPrevious = previousRequestedAt.map { now.timeIntervalSince($0) < 1.5 } ?? false
+        let direction = sourceChanged ? nil : TrackHandoff.direction(
+            source: source, previousID: currentItemID, currentID: itemID, oldNext: nextTrack,
+            newNext: incomingNext, requestedPrevious: requestedPrevious)
+        let promotedArtwork = direction == .forward ? nextArtwork : nil
+        if sourceChanged {
+            modeRevision += 1
+            snapshotRevision += 1
+            pendingMode = nil
+            requestedMode = nil
+            modeError = nil
+        }
+        if sourceChanged || itemChanged {
+            previousRequestedAt = nil
+            if let direction, Tuning.shared.rightSlot == .upNext,
+               nextTrack != nil || incomingNext != nil,
+               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                outgoingArtwork = direction == .forward ? art : nil
+                handoffArtwork = direction == .forward ? promotedArtwork : art
+                let event = TrackHandoff(direction: direction, started: now)
+                handoff = event
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(TrackHandoff.duration))
+                    guard let self, self.handoff == event else { return }
+                    self.handoff = nil
+                    self.handoffArtwork = nil
+                    self.outgoingArtwork = nil
+                }
+            } else {
+                handoff = nil
+                handoffArtwork = nil
+                outgoingArtwork = nil
+            }
+        }
+        currentItemID = itemID
+        if j.keys.contains("upNext") {
+            if incomingNext != nextTrack {
+                nextArtwork = incomingNext?.artworkData.flatMap { Data(base64Encoded: $0) }.flatMap { NSImage(data: $0) }
+                nextTrack = incomingNext
+            }
+        } else if sourceChanged || itemChanged {
+            nextArtwork = nil
+            nextTrack = nil
+        }
         var updatedClock = clock
         updatedClock.update(elapsed: timing.elapsed, timestamp: timing.timestamp,
                             playing: nowPlaying, at: now,
-                            reset: title != self.title || artist != self.artist || sourceChanged,
+                            reset: title != self.title || artist != self.artist || sourceChanged || itemChanged,
                             rate: j["playbackRate"] as? Double)
         if updatedClock != clock { clock = updatedClock }
         if nowPlaying != playing { playing = nowPlaying }
@@ -108,10 +250,10 @@ final class Player: ObservableObject {
         if nowIdle != idle { DrawClock.paused = nowIdle; idle = nowIdle; Backdrop.shared.setIdle(nowIdle) }
         let nowAway = !playing && now.timeIntervalSince(lastPlaying) > Tuning.shared.awayAfter
         if nowAway != away { away = nowAway }
-        if title != self.title || artist != self.artist {
+        if title != self.title || artist != self.artist || sourceChanged || itemChanged {
             self.title = title
             self.artist = artist
-            art = nil
+            art = promotedArtwork
             artKey = ""
             lookUpArtworkIfMissing()
         }

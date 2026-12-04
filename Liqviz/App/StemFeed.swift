@@ -154,7 +154,7 @@ final class StemFeed {
     /// The four strands for stem strands (waves false) or stem waves (waves true), as the shader reads them:
     /// 4 × 128 heights in pt (+ = down, out of the glass), 4 brightnesses, 4 RGBA colours, line width, glow,
     /// then 4 per-strand width factors and 4 per-strand glow factors.
-    func strands(at now: Date, waves: Bool) -> [Float] {
+    func strands(at now: Date, waves: Bool, handoffProgress: Double? = nil, handoffPosition: Double? = nil) -> [Float] {
         step(now)
         let n = 128
         let t = Float(now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
@@ -167,8 +167,13 @@ final class StemFeed {
         for (i, c) in tn.shownColors.enumerated() { for j in 0..<4 { out[4 * n + 4 + i * 4 + j] = Float(c[j]) } }
         out[4 * n + 20] = 1   // line width and glow are per strand (slots 22–29)
         out[4 * n + 21] = 1
+        let pulse = handoffProgress.map { Float(sin(.pi * $0)) } ?? 0
+        let centre = Float(0.12 + 0.76 * (handoffPosition ?? 0))
+        let accent = pulse * 0.55
+        let gains = tn.gains.map(Float.init)
+        let activeSpikes = waves ? spikes.map { ($0.u, $0.amp * exp(-Float(now.timeIntervalSince($0.born)) * 12)) } : []
         for k in 0..<4 {
-            out[4 * n + k] = (0.08 + 0.92 * min(1, meter[k] * 1.3 + 0.4 * hitFlash[k]) * (waves ? weight[k] : 1)) * Float(tn.glow[k])
+            out[4 * n + k] = (0.08 + accent + 0.92 * min(1, meter[k] * 1.3 + 0.4 * hitFlash[k]) * (waves ? weight[k] : 1)) * Float(tn.glow[k])
         }
         // Stem waves character per strand (drums, bass, other, vocals): drums thin and bright, bass thick and soft,
         // other a thin faint shimmer, vocals medium with glow.
@@ -183,8 +188,10 @@ final class StemFeed {
             let u = Float(j) / Float(n - 1)
             func ss(_ a: Float, _ b: Float, _ x: Float) -> Float { let q = min(1, max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q) }
             let env = ss(0.04, 0.2, u) * ss(0.04, 0.2, 1 - u)
+            let distance = (u - centre) / 0.09
+            let travel = pulse > 0 ? pulse * 9 * exp(-distance * distance) : 0
             for k in 0..<4 {
-                let g = Float(tn.gains[k]), drift = 0.6 * sin(u * 9 + t * 0.9 + Float(k) * 1.7), maxOut = maxOuts[k]
+                let g = gains[k], drift = 0.6 * sin(u * 9 + t * 0.9 + Float(k) * 1.7), maxOut = maxOuts[k]
                 var h: Float
                 if waves {
                     // Each stem's own waveform with its own character; louder stems taller, taller toward the
@@ -193,9 +200,9 @@ final class StemFeed {
                     let loud = 0.1 + 0.9 * sal[k]
                     switch k {
                     case 0:   // drums: spikes that snap back, over a faint texture of the drum wave
-                        h = spikes.reduce(0) { acc, sp in
-                            let age = Float(now.timeIntervalSince(sp.born)), d = (u - sp.u) / 0.025
-                            return acc + sp.amp * exp(-d * d) * exp(-age * 12)
+                        h = activeSpikes.reduce(0) { acc, spike in
+                            let d = (u - spike.0) / 0.025
+                            return acc + spike.1 * exp(-d * d)
                         } + 0.12 * shown[0][j] * maxOut * sal[0]
                     case 1: h = bassLine[j] * maxOut * 1.1 * loud * side                  // bass: slow swell
                     case 2: h = shown[2][j] * maxOut * 0.45 * loud * side                 // other: fine shimmer
@@ -212,7 +219,7 @@ final class StemFeed {
                     default: break
                     }
                 }
-                out[k * n + j] = shape((h + drift) * env, k)
+                out[k * n + j] = shape((h + drift + travel) * env, k)
             }
         }
         return out
@@ -225,9 +232,9 @@ final class StemFeed {
         // Soft maximum (never below the true maximum), then a light smoothing that can only raise points,
         // so the glass is always at or beyond the outermost strand.
         let raw: [Float] = (0..<n).map { i in
-            let hs = (0..<4).map { st[$0 * n + i] }
-            let m = hs.max() ?? 0
-            return m + log(hs.reduce(0) { $0 + exp(($1 - m) / k) }) * k * 0.25
+            let a = st[i], b = st[n + i], c = st[2 * n + i], d = st[3 * n + i]
+            let m = max(a, b, c, d)
+            return m + log(exp((a - m) / k) + exp((b - m) / k) + exp((c - m) / k) + exp((d - m) / k)) * k * 0.25
         }
         return (0..<n).map { i in
             let a = raw[max(0, i - 1)], b = raw[i], c = raw[min(n - 1, i + 1)]

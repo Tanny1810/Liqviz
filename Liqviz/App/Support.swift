@@ -21,7 +21,7 @@ extension TimelineSchedule where Self == AnimationTimelineSchedule {
 }
 
 /// The notch window: centred at the top of the screen. Only its top band (`glassBand`) holds the glass, the
-/// strands and their glow; only that band is captured and shaded.
+/// strands and their glow; only that band is shaded.
 let windowSize = CGSize(width: 720, height: 300)
 let glassBand: CGFloat = 130
 
@@ -30,6 +30,27 @@ struct NotchGeometry {
     let notchHeight: CGFloat
     /// Notch centre minus screen centre (pt); on some Macs the notch sits half a point off centre.
     var centerOffset: CGFloat = 0
+
+    var artworkSize: CGFloat { notchHeight - 10 }
+    var nextArtworkSize: CGFloat { artworkSize * 0.84 }
+    func artworkSize(at position: Double) -> CGFloat {
+        artworkSize + (nextArtworkSize - artworkSize) * position
+    }
+    var glassWidth: CGFloat { notchWidth + 102 }
+    var slotCenter: CGFloat { (notchWidth + glassWidth) / 4 }
+
+    /// Centres artwork between the hardware notch and the outer glass edge.
+    func artworkFrame(in screen: CGRect) -> CGRect {
+        CGRect(x: screen.midX + centerOffset - slotCenter - artworkSize / 2,
+               y: screen.maxY - (notchHeight + artworkSize) / 2,
+               width: artworkSize, height: artworkSize)
+    }
+
+    func rightSlotFrame(in screen: CGRect) -> CGRect {
+        CGRect(x: screen.midX + centerOffset + slotCenter - nextArtworkSize / 2,
+               y: screen.maxY - (notchHeight + nextArtworkSize) / 2,
+               width: nextArtworkSize, height: nextArtworkSize)
+    }
 
     /// The built-in display's notch; a 200 × 32 pt stand-in on a screen without one.
     static func current() -> NotchGeometry {
