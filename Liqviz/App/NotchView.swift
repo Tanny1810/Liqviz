@@ -43,16 +43,24 @@ struct GlassView: View {
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
         let frost = tuning.glassFrost
+        let waveFrost = tuning.frostWaves ? frost : 0
         let image = backdrop.image(for: frost)
         let frostSize = CGSize(width: W - 2, height: bh + H - 1)
         TimelineView(.drawClock) { tl in
             let t = Float(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
-            let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves)
+            let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves, frost: waveFrost)
             let audio = calm ? SIMD4<Float>(0, 0.5, 0, t) : StemFeed.shared.audio4(t)
+            let rgba = frost > 0 && player.playing && StemFeed.shared.live ? StemFeed.glassTint(st) : .zero
+            let tint = rgba.w > 0 ? Color(red: Double(rgba.x), green: Double(rgba.y), blue: Double(rgba.z), opacity: Double(rgba.w)) : nil
             ZStack(alignment: .top) {
                 if image == nil && frost > 0 {
                     FrostedBackdrop(size: frostSize)
                         .frame(width: frostSize.width, height: frostSize.height)
+                        .overlay {
+                            if let tint {
+                                UnevenRoundedRectangle(bottomLeadingRadius: 17, bottomTrailingRadius: 17).fill(tint)
+                            }
+                        }
                         .offset(x: geo.centerOffset)
                         .opacity(frost)
                         .allowsHitTesting(false)
@@ -66,6 +74,9 @@ struct GlassView: View {
                     }
                 }
                 .frame(width: renderWidth, height: glassBand)
+                .overlay {
+                    if image != nil, let tint { tint.opacity(frost) }
+                }
                 .layerEffect(ShaderLibrary.default.laneRim(
                     // Black exactly over the real notch, 1 pt wider each side so both lit seams land on real
                     // pixels (the cut-out has none).

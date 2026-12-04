@@ -59,6 +59,8 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("glass-frost")
                 .accessibilityValue(t.glassFrost.formatted(.percent.precision(.fractionLength(0))))
+                Toggle("Soften waves with glass", isOn: $t.frostWaves)
+                    .help("Apply the frost amount to Stem waves and Stem strands.")
             }
             Section("Visualizer colours") {
                 control("Scheme", "Custom: your own colour per flow. Balanced: four evenly spaced hues of equal brightness. Album: Balanced, built around the album art's main colour.") {
