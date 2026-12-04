@@ -44,6 +44,11 @@ expect("LRC: tag lines without a time are skipped", lrc.count, 3)
 expect("LRC: text trimmed", lrc.first, LyricLine(time: 12.5, text: "I've been tryna call"))
 expect("LRC: an empty line is kept (instrumental gap)", lrc[1], LyricLine(time: 62.04, text: ""))
 near("LRC: one-digit minutes, no hundredths", lrc[2].time, 65)
+let embeddedOffset = KaraokeTimeline.parseLRC("[00:05.25][00:01.25] Refrain\r\n[offset:+250]")
+expect("LRC: offset and repeated timestamps are applied in chronological order", embeddedOffset,
+       [LyricLine(time: 1, text: "Refrain"), LyricLine(time: 5, text: "Refrain")])
+expect("line lookup uses the ordered track directly", KaraokeTimeline.state(lines: embeddedOffset, at: 2, lead: 0),
+       KaraokeState(current: 0, next: 1))
 
 // MARK: - OKLCH (the Balanced and Album colour schemes)
 
@@ -58,6 +63,13 @@ expect("OKLCH: hue survives a round trip", OKLCH.hue(r: back[0], g: back[1], b: 
 // MARK: - LyricTrack: when lyrics must reload
 
 let album = LyricTrack(title: "Fix You", artist: "Coldplay", duration: 296)
+let lyricCandidates: [[String: Any]] = [
+    ["trackName": "Fix You (Live)", "artistName": "Coldplay", "duration": 295.9, "syncedLyrics": "live"],
+    ["trackName": "Fix You", "artistName": "Coldplay", "duration": 298.0, "syncedLyrics": "different edit"],
+    ["trackName": "Fix You", "artistName": "Coldplay", "duration": 296.2, "syncedLyrics": "album"]
+]
+expect("lyric match prefers the correct version and closest duration",
+       album.bestLyricMatch(in: lyricCandidates)?["syncedLyrics"] as? String, "album")
 expect("same title, artist and length: same song", album.sameSong(as: album), true)
 expect("length jitter of 0.4 s: same song",
        album.sameSong(as: LyricTrack(title: "Fix You", artist: "Coldplay", duration: 296.4)), true)
@@ -67,6 +79,98 @@ expect("different title: different song",
        album.sameSong(as: LyricTrack(title: "Yellow", artist: "Coldplay", duration: 296)), false)
 expect("length unknown (0) then known: different song, so lyrics load once it arrives",
        LyricTrack(title: "Fix You", artist: "Coldplay", duration: 0).sameSong(as: album), false)
+
+// MARK: - Lyric marquee: sentence beginnings visible, bounded smooth scrolling
+
+near("short current lyrics stay centered", LyricMarquee.offset(width: 200, available: 250, elapsed: 5, duration: 10, current: true), 0)
+near("long preview shows the beginning instead of clipping its first words", LyricMarquee.offset(width: 600, available: 250, elapsed: 0, duration: 10, current: false), 175)
+near("long current line initially shows its beginning", LyricMarquee.offset(width: 400, available: 250, elapsed: 0, duration: 10, current: true), 75)
+near("marquee holds its beginning for 10 percent", LyricMarquee.offset(width: 400, available: 250, elapsed: 1, duration: 10, current: true), 75)
+near("marquee crosses center halfway through its movement", LyricMarquee.offset(width: 400, available: 250, elapsed: 4.75, duration: 10, current: true), 0)
+near("marquee reaches its end before the line finishes", LyricMarquee.offset(width: 400, available: 250, elapsed: 8.5, duration: 10, current: true), -75)
+near("marquee does not run past the last word", LyricMarquee.offset(width: 400, available: 250, elapsed: 20, duration: 10, current: true), -75)
+near("line shown early does not overscroll", LyricMarquee.offset(width: 400, available: 250, elapsed: -0.3, duration: 10, current: true), 75)
+near("scaled preview that fits has no offset", LyricMarquee.offset(width: 350 * 0.85 * 0.8, available: 250, elapsed: 2, duration: 10, current: false), 0)
+expect("zero duration gives a finite offset", LyricMarquee.offset(width: 400, available: 250, elapsed: 1, duration: 0, current: true).isFinite, true)
+let scroll = (0...100).map { LyricMarquee.offset(width: 400, available: 250, elapsed: Double($0) / 10, duration: 10, current: true) }
+expect("scroll moves steadily left without jumping backward", zip(scroll, scroll.dropFirst()).allSatisfy { $0 >= $1 }, true)
+expect("every scroll position stays within the measured overflow", scroll.allSatisfy { abs($0) <= 75 }, true)
+
+// MARK: - Pause/resume clock: stale snapshots must not advance through a pause or select empty lyrics
+
+let origin = Date(timeIntervalSince1970: 1_000)
+func clockTime(_ seconds: Double) -> Date { origin.addingTimeInterval(seconds) }
+var clock = PlaybackClock()
+clock.update(elapsed: 20, timestamp: origin, playing: true, at: origin)
+near("clock interpolates a playing snapshot", clock.position(at: clockTime(2)), 22)
+clock.update(elapsed: 20, timestamp: origin, playing: true, at: clockTime(5))
+near("identical polls do not re-anchor playback", clock.position(at: clockTime(5)), 25)
+clock.update(elapsed: 20, timestamp: origin, playing: false, at: clockTime(5))
+near("pause event before refreshed position freezes the displayed time", clock.position(at: clockTime(30)), 25)
+clock.update(elapsed: 25, timestamp: clockTime(5), playing: false, at: clockTime(6))
+near("fresh paused position is adopted", clock.position(at: clockTime(40)), 25)
+clock.update(elapsed: 25, timestamp: clockTime(5), playing: true, at: clockTime(40))
+near("resume with stale timestamp does not count the pause", clock.position(at: clockTime(40)), 25)
+clock.update(elapsed: 25, timestamp: clockTime(5), playing: true, at: clockTime(42))
+near("duplicate resumed snapshot continues from the frozen position", clock.position(at: clockTime(42)), 27)
+clock.update(elapsed: 25, timestamp: clockTime(40), playing: true, at: clockTime(42))
+near("timestamp-only refresh is adopted even with unchanged elapsed", clock.position(at: clockTime(42)), 27)
+let unchangedClock = clock
+clock.update(elapsed: 25, timestamp: clockTime(40), playing: true, at: clockTime(43))
+expect("identical metadata does not trigger an observable clock change", clock, unchangedClock)
+var timestampOnly = PlaybackClock()
+timestampOnly.update(elapsed: 30, timestamp: origin, playing: true, at: origin)
+timestampOnly.update(elapsed: 30, timestamp: clockTime(10), playing: true, at: clockTime(10))
+near("timestamp refresh corrects playback even when pause/resume happened between polls", timestampOnly.position(at: clockTime(10)), 30)
+clock.update(elapsed: 70, timestamp: clockTime(44), playing: false, at: clockTime(44))
+near("seek while paused updates visible position", clock.position(at: clockTime(50)), 70)
+clock.update(elapsed: 10, timestamp: clockTime(50), playing: true, at: clockTime(51))
+near("seek backward while playing updates visible position", clock.position(at: clockTime(51)), 11)
+
+var localClock = PlaybackClock()
+localClock.update(elapsed: 40, timestamp: origin, playing: true, at: origin)
+localClock.setPlaying(false, at: clockTime(2))
+near("local pause freezes interpolated position rather than last raw elapsed", localClock.position(at: clockTime(60)), 42)
+localClock.update(elapsed: 40, timestamp: origin, playing: false, at: clockTime(3))
+localClock.setPlaying(true, at: clockTime(60))
+localClock.update(elapsed: 40, timestamp: origin, playing: true, at: clockTime(61))
+near("local resume does not reuse the pre-pause timestamp", localClock.position(at: clockTime(61)), 43)
+localClock.setPlaying(false, at: clockTime(62))
+near("second pause cycle freezes correctly", localClock.position(at: clockTime(100)), 44)
+localClock.setPlaying(true, at: clockTime(100))
+near("second resume cycle preserves the lyric position", localClock.position(at: clockTime(101)), 45)
+localClock.update(elapsed: 40, timestamp: origin, playing: false, at: clockTime(102), reset: true)
+near("new track or source resets even with identical snapshot payload", localClock.position(at: clockTime(102)), 40)
+
+var staleResume = PlaybackClock()
+staleResume.update(elapsed: 11.668, timestamp: origin, playing: false, at: origin)
+staleResume.update(elapsed: 11.668, timestamp: origin, playing: true, at: clockTime(19.695))
+near("captured Apple Music stale resume stays at 11.668 seconds", staleResume.position(at: clockTime(19.695)), 11.668)
+expect("long pause does not jump onto an empty trailing lyric",
+       KaraokeTimeline.state(times: [0, 20], at: staleResume.position(at: clockTime(19.695)), lead: 0.3).current, 0)
+staleResume.update(elapsed: 11.828, timestamp: clockTime(19), playing: true, at: clockTime(21))
+near("fresh Apple Music position replaces provisional resume anchor", staleResume.position(at: clockTime(21)), 13.828)
+
+var noTimestamp = PlaybackClock()
+noTimestamp.update(elapsed: 4, timestamp: nil, playing: true, at: origin)
+noTimestamp.update(elapsed: 4, timestamp: nil, playing: true, at: clockTime(5))
+near("missing timestamps do not restart interpolation on every poll", noTimestamp.position(at: clockTime(5)), 9)
+var futureTimestamp = PlaybackClock()
+futureTimestamp.update(elapsed: 4, timestamp: clockTime(1), playing: true, at: origin)
+near("future timestamp never moves lyrics backward", futureTimestamp.position(at: origin), 4)
+var variableSpeed = PlaybackClock()
+variableSpeed.update(elapsed: 10, timestamp: origin, playing: true, at: origin, rate: 1.5)
+near("playback speed advances lyrics at the reported rate", variableSpeed.position(at: clockTime(4)), 16)
+variableSpeed.update(elapsed: 10, timestamp: origin, playing: true, at: clockTime(4), rate: 0.5)
+near("speed-only update preserves position at the switch", variableSpeed.position(at: clockTime(6)), 17)
+
+// MARK: - Adapter subprocess deadline
+
+let adapterStart = Date()
+expect("a hung adapter returns no snapshot", AdapterProcess.run(arguments: ["-e", "$SIG{TERM} = 'IGNORE'; sleep 10"], timeout: 0.15), nil)
+expect("a hung adapter returns promptly", Date().timeIntervalSince(adapterStart) < 1, true)
+let adapterPayload = AdapterProcess.run(arguments: ["-e", "print 'x' x 262144"])
+expect("the next adapter call recovers and carries artwork-sized output", adapterPayload?.count, 262144)
 
 // MARK: - Audio sources: include browser helpers, exclude unrelated apps and ambiguous WebKit owners
 
