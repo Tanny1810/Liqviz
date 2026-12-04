@@ -71,7 +71,8 @@ expect("length unknown (0) then known: different song, so lyrics load once it ar
 // MARK: - Audio sources: include browser helpers, exclude unrelated apps and ambiguous WebKit owners
 
 for bundle in ["com.spotify.client", "org.mozilla.firefox", "com.apple.Music", "com.apple.Safari", "com.google.Chrome",
-               "com.google.Chrome.helper", "org.mozilla.firefox.plugin-container"] {
+               "com.google.Chrome.helper", "org.mozilla.firefox.plugin-container",
+               "org.mozilla.firefoxdeveloperedition", "org.mozilla.firefoxdeveloperedition.plugin-container"] {
     expect("audio source: \(bundle)", AudioSources.matches(bundle), true)
 }
 for bundle in ["", "net.whatsapp.WhatsApp", "com.apple.SafariTechnologyPreview", "com.google.Chromecast",

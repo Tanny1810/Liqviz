@@ -2,7 +2,8 @@ import Foundation
 
 /// App and helper share the capture allowlist. A dot boundary includes browser helpers without matching other apps.
 enum AudioSources {
-    static let bundleIDs = ["com.spotify.client", "org.mozilla.firefox", "com.apple.music", "com.apple.safari", "com.google.chrome"]
+    static let bundleIDs = ["com.spotify.client", "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition",
+                            "com.apple.music", "com.apple.safari", "com.google.chrome"]
     static let names = "Spotify, Firefox, Apple Music, Safari or Chrome"
 
     static func matches(_ bundle: String, targets: [String] = bundleIDs) -> Bool {
