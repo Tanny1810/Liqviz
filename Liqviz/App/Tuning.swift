@@ -11,7 +11,8 @@ final class Tuning: ObservableObject {
         "maxIn": [8.3, 8.3, 8.3, 9.8], "lineWidth": [3, 3, 3, 3], "glow": [1.14, 1.14, 1.14, 0.76],
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
-        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false]) { a, _ in a }
+        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
+         "animateLyrics": true, "lyricDelay": 0.0]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -33,6 +34,13 @@ final class Tuning: ObservableObject {
     @Published var baseHue: Double { didSet { ud.set(baseHue, forKey: "t.f.baseHue") } }
     /// The artwork's main OKLCH hue in degrees; set by Player.
     var albumHue: Double = 30
+    @Published var lyricDelay = min(3, max(-3, UserDefaults.standard.double(forKey: "t.lyricDelay"))) {
+        didSet { ud.set(lyricDelay, forKey: "t.lyricDelay") }
+    }
+    /// Original voice pulse and animated line changes; long-line scrolling stays readable when disabled.
+    @Published var animateLyrics: Bool = UserDefaults.standard.object(forKey: "t.animateLyrics") as? Bool ?? true {
+        didSet { ud.set(animateLyrics, forKey: "t.animateLyrics") }
+    }
     /// Disappear: seconds with nothing playing before the glass melts, how long the melt takes, and its direction.
     @Published var awayAfter: Double = UserDefaults.standard.object(forKey: "t.awayAfter") as? Double ?? 15 {
         didSet { ud.set(awayAfter, forKey: "t.awayAfter") }
@@ -67,7 +75,8 @@ final class Tuning: ObservableObject {
     private var look: [String: Any] {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
-         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward]
+         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
+         "animateLyrics": animateLyrics, "lyricDelay": lyricDelay]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -101,6 +110,8 @@ final class Tuning: ObservableObject {
         awayAfter = l["awayAfter"] as? Double ?? awayAfter
         meltTime = l["meltTime"] as? Double ?? meltTime
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
+        animateLyrics = l["animateLyrics"] as? Bool ?? animateLyrics
+        lyricDelay = min(3, max(-3, l["lyricDelay"] as? Double ?? lyricDelay))
     }
 
     /// The colours drawn. Balanced and Album: four hues 90° apart at equal perceived lightness and chroma

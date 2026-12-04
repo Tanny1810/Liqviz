@@ -146,6 +146,7 @@ struct Melt: ViewModifier, Animatable {
 /// rises into its place and grows from 80% to full size; a new next line fades in from below.
 struct RollingLyrics: View {
     @EnvironmentObject var player: Player
+    @ObservedObject private var tuning = Tuning.shared
     /// Voice lane: the current line glows and swells slightly as the singer pushes.
     var voiceLive = false
     /// Width available for text. A line wider than this shrinks to at most 85%; if it still does not fit, it
@@ -153,42 +154,46 @@ struct RollingLyrics: View {
     var avail: CGFloat = 250
     let rowHeight: CGFloat = 20
     var body: some View {
+        let textWidth = max(1, avail - 12)   // keep opening glyphs inside the clip, including rounding and voice swell
         TimelineView(.drawClock) { tl in
             let lines = player.lines
-            let cur = KaraokeTimeline.state(times: lines.map(\.time), at: player.position(at: tl.date), lead: 0.3).current ?? -1
-            let v = voiceLive && StemFeed.shared.live ? CGFloat(StemFeed.shared.meter[3]) : 0
-            let pos = player.position(at: tl.date)
+            let pos = player.position(at: tl.date) - tuning.lyricDelay
+            let cur = KaraokeTimeline.state(lines: lines, at: pos, lead: tuning.animateLyrics ? 0.3 : 0).current ?? -1
+            let v = tuning.animateLyrics && voiceLive && StemFeed.shared.live ? CGFloat(StemFeed.shared.meter[3]) : 0
             ZStack(alignment: .top) {
                 ForEach(max(0, cur - 1)...max(1, cur + 2), id: \.self) { i in
                     if lines.indices.contains(i) {
                         let row = i - cur
                         let w = i < player.lineWidths.count ? player.lineWidths[i] : 0
-                        let size = 14 * max(0.85, min(1, avail / max(w, 1)))
-                        let over = max(0, w * size / 14 - avail)
-                        let dx: CGFloat = {
-                            guard over > 0 else { return 0 }
-                            guard row == 0 else { return over / 2 }
-                            let t0 = lines[i].time, t1 = i + 1 < lines.count ? lines[i + 1].time : t0 + 4
-                            let k = min(1, max(0, ((pos - t0) / max(0.5, t1 - t0) - 0.1) / 0.75))
-                            return over / 2 - CGFloat(k * k * (3 - 2 * k)) * over
-                        }()
+                        let fontScale = max(0.85, min(1, textWidth / max(w, 1)))
+                        let rowScale = row == 0 ? 1 + 0.05 * v : 0.8
+                        let end = i + 1 < lines.count ? lines[i + 1].time : lines[i].time + 4
+                        let dx = LyricMarquee.offset(width: w * fontScale * rowScale, available: textWidth,
+                                                    elapsed: pos - lines[i].time, duration: end - lines[i].time, current: row == 0)
+                        // Fade departing letters gradually; previews and unscrolled beginnings stay clear.
+                        let scrolled = max(0, (w * fontScale * rowScale - textWidth) / 2 - dx)
+                        let leftFade = min(1, scrolled / max(1, textWidth * 0.12))
                         Text(lines[i].text)
-                            .font(.system(size: size, weight: .semibold))
+                            .font(.system(size: LyricMarquee.fontSize * fontScale, weight: .semibold))
                             .foregroundStyle(.white)
                             .fixedSize()
+                            .scaleEffect(rowScale)
                             .offset(x: dx)
-                            .scaleEffect(row == 0 ? 1 + 0.05 * v : 0.8)
                             .shadow(color: .white.opacity(row == 0 ? 0.55 * v : 0), radius: 5)
                             .opacity(row == 0 ? 1 : row == 1 ? 0.6 : 0)
+                            .frame(width: textWidth, height: rowHeight, alignment: .center)
+                            .mask(LinearGradient(stops: [
+                                .init(color: .black.opacity(Double(1 - leftFade)), location: 0),
+                                .init(color: .black, location: 0.12),
+                                .init(color: .black, location: 0.88), .init(color: .clear, location: 1)
+                            ], startPoint: .leading, endPoint: .trailing).frame(width: avail, height: rowHeight + 12))
                             .offset(y: 4 + CGFloat(row) * rowHeight)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
-                                         .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
-            .animation(.easeInOut(duration: 0.35), value: cur)
+            .padding(.horizontal, 6)
+            .frame(width: avail, height: 2 * rowHeight + 6, alignment: .top)
+            .animation(tuning.animateLyrics ? .easeInOut(duration: 0.35) : nil, value: cur)
         }
     }
 }

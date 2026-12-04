@@ -38,6 +38,12 @@ strand that moves only with its own part. When the music stops, the glass melts 
   fact. Fast lines (rap) get less lead, so a line is never replaced before it is sung.
 - Two rolling lines: the current one, and the next one rising behind it. A line too long for the glass shrinks a
   little, then glides from its start to its end while it is sung.
+- **Settings → Lyrics → Animate lyrics** turns the original vocal pulse and animated line changes on or off.
+  It starts enabled and remembers your choice. Long lines still scroll when animation is off.
+- **Lyric delay** fine-tunes sync. Positive amounts show lyrics later.
+- Short rows stay centered. Long rows show their first words; overflow fades at the right edge and becomes
+  clear as the current line scrolls inward. Departing letters fade at the left edge as scrolling begins.
+  Preview lines keep their beginning visible.
 - No synced lyrics? It shows the title and artist instead.
 
 **Visualizer**

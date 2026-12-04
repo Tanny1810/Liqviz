@@ -18,10 +18,11 @@ final class Player: ObservableObject {
             Helpers.shared.setStems(visualizer.usesStems)
         }
     }
-    /// Each lyric line's width at 15 pt semibold (for shrink-then-slide).
+    /// Each lyric line's width at the rendered base font size.
     var lineWidths: [CGFloat] = []
-    private var elapsed: Double = 0
-    private var stamp = Date()
+    @Published private var clock = PlaybackClock()
+    private var pollRunning = false
+    private var snapshotRevision = 0
     @Published private(set) var playing = false
     /// The pointer is over the notch and glass: the glass shows playback controls.
     @Published var hovering = false
@@ -34,19 +35,24 @@ final class Player: ObservableObject {
     @Published var away = false
     private var duration: Double = 0
     private var lyricTrack: LyricTrack?
+    private var lyricTask: Task<Void, Never>?
     private var artKey = ""
     private var album = ""
 
     /// Sends a MediaRemote command to the playing app (2 play/pause, 4 next, 5 previous), then refreshes.
     func send(_ command: Int) {
         guard !adapterScript.isEmpty else { return }
-        if command == 2 { playing.toggle() }   // show the new state at once; the next poll confirms it
+        snapshotRevision += 1
+        if command == 2 {
+            clock.setPlaying(!playing, at: Date())
+            playing = clock.playing
+        }
         Task.detached {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
             p.arguments = [adapterScript, adapterFramework, "send", "\(command)"]
-            try? p.run()
-            p.waitUntilExit()
+            do { try p.run(); p.waitUntilExit() }
+            catch { NSLog("Playback command: \(error)") }
             try? await Task.sleep(for: .milliseconds(400))
             await MainActor.run { self.poll() }
         }
@@ -58,7 +64,7 @@ final class Player: ObservableObject {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    func position(at now: Date) -> Double { playing ? elapsed + now.timeIntervalSince(stamp) : elapsed }
+    func position(at now: Date) -> Double { clock.position(at: now) }
 
     func start() {
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in self.poll() } }
@@ -66,18 +72,15 @@ final class Player: ObservableObject {
     }
 
     private func poll() {
-        guard !adapterScript.isEmpty else { return }
+        guard !adapterScript.isEmpty, !pollRunning else { return }
+        pollRunning = true
+        let revision = snapshotRevision
         Task.detached {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-            p.arguments = [adapterScript, adapterFramework, "get"]
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            try? p.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-            await MainActor.run { self.apply(json) }
+            let json = AdapterProcess.snapshot(arguments: [adapterScript, adapterFramework, "get"])
+            await MainActor.run {
+                defer { self.pollRunning = false }
+                if self.snapshotRevision == revision, let json { self.apply(json) }
+            }
         }
     }
 
@@ -85,23 +88,26 @@ final class Player: ObservableObject {
         let title = j["title"] as? String ?? ""
         let artist = j["artist"] as? String ?? ""
         album = j["album"] as? String ?? ""
-        duration = j["duration"] as? Double ?? 0
+        let timing = PlaybackTiming(snapshot: j)
+        duration = timing.duration
         let nowPlaying = j["playing"] as? Bool ?? false
+        let source = j["bundleIdentifier"] as? String ?? sourceApp
+        let sourceChanged = source != sourceApp
+        let now = Date()
+        var updatedClock = clock
+        updatedClock.update(elapsed: timing.elapsed, timestamp: timing.timestamp,
+                            playing: nowPlaying, at: now,
+                            reset: title != self.title || artist != self.artist || sourceChanged,
+                            rate: j["playbackRate"] as? Double)
+        if updatedClock != clock { clock = updatedClock }
         if nowPlaying != playing { playing = nowPlaying }
-        sourceApp = j["bundleIdentifier"] as? String ?? sourceApp
+        sourceApp = source
         // Idle 3 s after playback stops: every animation pauses until it plays again.
-        if playing { lastPlaying = Date() }
-        let nowIdle = !playing && Date().timeIntervalSince(lastPlaying) > 3
+        if playing { lastPlaying = now }
+        let nowIdle = !playing && now.timeIntervalSince(lastPlaying) > 3
         if nowIdle != idle { DrawClock.paused = nowIdle; idle = nowIdle; Backdrop.shared.setIdle(nowIdle) }
-        let nowAway = !playing && Date().timeIntervalSince(lastPlaying) > Tuning.shared.awayAfter
+        let nowAway = !playing && now.timeIntervalSince(lastPlaying) > Tuning.shared.awayAfter
         if nowAway != away { away = nowAway }
-        let newElapsed = j["elapsedTime"] as? Double ?? 0
-        let ts = (j["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
-        // Only re-anchor when the snapshot changes; the adapter's timestamp is whole seconds.
-        if abs(newElapsed - elapsed) > 0.01 || title != self.title {
-            elapsed = newElapsed
-            stamp = ts
-        }
         if title != self.title || artist != self.artist {
             self.title = title
             self.artist = artist
@@ -175,19 +181,21 @@ final class Player: ObservableObject {
         let track = LyricTrack(title: title, artist: artist, duration: duration)
         if let last = lyricTrack, last.sameSong(as: track) { return }
         lyricTrack = track
+        lyricTask?.cancel()
         lines = []
+        guard !title.isEmpty, duration > 0 else { return }
         var c = URLComponents(string: "https://lrclib.net/api/search")!
         c.queryItems = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
-        let duration = self.duration
-        Task {
+        lyricTask = Task {
             guard let (data, _) = try? await URLSession.shared.data(from: c.url!),
+                  !Task.isCancelled,
                   let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                  let hit = arr.first(where: { ($0["syncedLyrics"] as? String) != nil && abs(($0["duration"] as? Double ?? 0) - duration) <= 3 }),
+                  let hit = track.bestLyricMatch(in: arr),
                   let lrc = hit["syncedLyrics"] as? String else { return }
             let parsed = KaraokeTimeline.parseLRC(lrc)
             if track == self.lyricTrack {
                 self.lines = parsed
-                let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+                let font = NSFont.systemFont(ofSize: LyricMarquee.fontSize, weight: .semibold)
                 self.lineWidths = parsed.map { ($0.text as NSString).size(withAttributes: [.font: font]).width }
             }
         }
