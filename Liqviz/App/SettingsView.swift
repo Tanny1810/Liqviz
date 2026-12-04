@@ -49,6 +49,23 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Notch") {
+                Picker("Right side", selection: $t.rightSlot) {
+                    ForEach(RightSlotContent.allCases, id: \.self) { Text($0.label).tag($0) }
+                }.accessibilityIdentifier("right-slot-content")
+                Picker("Song transition", selection: $t.handoffStyle) {
+                    ForEach(HandoffStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                }.disabled(t.rightSlot != .upNext)
+                Text("Up next shows the queued song. Shuffle/repeat appears automatically when the player has no upcoming song.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Lyrics") {
+                Toggle("Animate lyrics", isOn: $t.animateLyrics)
+                    .accessibilityIdentifier("animate-lyrics")
+                Text("Vocal pulsing and sliding between lines. Long lines still scroll when this is off.")
+                    .font(.caption).foregroundStyle(.secondary)
+                row("Lyric delay (s)", "Positive values show lyrics later. Negative values show them earlier.", $t.lyricDelay, -3...3)
+            }
             Section("Glass") {
                 Slider(value: $t.glassFrost, in: 0...1, step: 0.05) {
                     Text("Frost amount")

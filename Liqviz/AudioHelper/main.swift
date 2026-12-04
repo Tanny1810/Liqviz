@@ -1,9 +1,9 @@
-// liqviz-audio: taps the audio of Spotify or Firefox (whichever is playing) and streams it, resampled to 44.1 kHz
+// liqviz-audio: taps supported music apps and browsers (whichever is playing) and streams it, resampled to 44.1 kHz
 // stereo, to the stem separator (liqviz-stems) on 127.0.0.1:47801 over UDP. During silence it sends nothing.
 // Twice a second it also sends a one-float "alive" packet to Liqviz on 47800, so Permissions can show that the
 // audio permission works.
 //
-// Usage (Liqviz starts it): liqviz-audio <allowed apps: bundle-id substrings, comma-separated> <log path>
+// Usage (Liqviz starts it): liqviz-audio <allowed app bundle IDs, comma-separated> <log path>
 
 import AVFoundation
 import CoreAudio
@@ -11,8 +11,8 @@ import Foundation
 import Network
 
 let args = CommandLine.arguments
-/// Allowed apps, as bundle id substrings (comma-separated): the tap follows whichever of them is playing.
-let targets = (args.count > 1 ? args[1] : "spotify,firefox").lowercased().split(separator: ",").map(String.init)
+/// Bundle IDs include their helper processes; shared WebKit processes must also belong to an allowed app.
+let targets = args.count > 1 ? args[1].lowercased().split(separator: ",").map(String.init) : AudioSources.bundleIDs
 let logPath = args.count > 2 ? args[2] : NSTemporaryDirectory() + "liqviz-audio.log"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
@@ -49,11 +49,33 @@ func processObjects() -> [AudioObjectID] {
     return ids
 }
 
+// Resolve WebKit ownership once per audio process/PID, not once per poll. Discard entries when the process goes away.
+var webKitOwners: [AudioObjectID: (pid: Int32, bundle: String?)] = [:]
+func owner(of object: AudioObjectID) -> String? {
+    guard let pid = getProperty(object, kAudioProcessPropertyPID, Int32(0)), pid > 0 else { return nil }
+    if let cached = webKitOwners[object], cached.pid == pid { return cached.bundle }
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    p.arguments = ["print", "pid/\(pid)"]
+    p.standardOutput = pipe
+    p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return nil }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    let bundle = p.terminationStatus == 0 ? AudioSources.coalitionBundleID(String(decoding: data, as: UTF8.self)) : nil
+    webKitOwners[object] = (pid, bundle)
+    return bundle
+}
+
 /// Allowed apps' process objects, and which of them are outputting sound right now.
 func allowed() -> [(id: AudioObjectID, bundle: String, running: Bool)] {
-    processObjects().compactMap { o in
+    let objects = processObjects()
+    let current = Set(objects)
+    webKitOwners = webKitOwners.filter { current.contains($0.key) }
+    return objects.compactMap { o in
         let b = (getString(o, kAudioProcessPropertyBundleID) ?? "").lowercased()
-        guard targets.contains(where: { b.contains($0) }) else { return nil }
+        let source = AudioSources.isWebKit(b) ? owner(of: o) : b
+        guard let source, AudioSources.matches(source, targets: targets) else { return nil }
         let running: UInt32 = getProperty(o, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0
         return (o, b, running != 0)
     }
