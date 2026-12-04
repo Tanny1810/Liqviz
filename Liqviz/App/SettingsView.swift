@@ -49,6 +49,12 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Glass") {
+                Picker("Finish", selection: $t.glassFinish) {
+                    ForEach(GlassFinish.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .accessibilityIdentifier("glass-finish")
+            }
             Section("Visualizer colours") {
                 control("Scheme", "Custom: your own colour per flow. Balanced: four evenly spaced hues of equal brightness. Album: Balanced, built around the album art's main colour.") {
                     Picker("", selection: $t.scheme) {

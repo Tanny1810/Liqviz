@@ -3,13 +3,22 @@ import ScreenCaptureKit
 import SwiftUI
 
 /// Live copy of the screen behind the notch window's glass band (our own windows excluded), for the captured glass.
-/// Needs Screen Recording permission. Only changed frames are softened and published.
+/// Needs Screen Recording permission. Only changed frames are rendered and published.
 final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sendable {
     static let shared = Backdrop()
-    @Published var image: CGImage?
+    @Published private var frame: (finish: GlassFinish, image: CGImage)?
+    var image: CGImage? { frame?.image }
+
+    func image(for finish: GlassFinish) -> CGImage? {
+        frame?.finish == finish ? frame?.image : nil
+    }
+
     private var stream: SCStream?
     private let queue = DispatchQueue(label: "backdrop")
     private static let imageContext = CIContext(options: [.cacheIntermediates: false])
+    // Kept on the sample queue so changing Settings can re-render a paused capture.
+    private var capture: CIImage?
+    private var finish: GlassFinish = .frosted
     private var lastSum: UInt64 = 0, lastLook = Date.distantPast
 
     private weak var window: NSWindow?
@@ -56,6 +65,14 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         Task { if idle { try? await s.stopCapture() } else { try? await s.startCapture() } }
     }
 
+    func setFinish(_ finish: GlassFinish) {
+        queue.async {
+            guard self.finish != finish else { return }
+            self.finish = finish
+            self.publishCapture()
+        }
+    }
+
     func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         // Skip frames where nothing behind the glass changed (most of the time, it is the menu bar).
         guard type == .screen, let pb = sb.imageBuffer,
@@ -69,14 +86,22 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         }
         guard let (checksum, hasColor) = Self.signature(pb), checksum != lastSum else { return }
         lastSum = checksum
-        let frame = hasColor ? Self.frostedImage(CIImage(cvPixelBuffer: pb)) : nil
-        DispatchQueue.main.async { self.image = frame }
+        capture = hasColor ? CIImage(cvPixelBuffer: pb) : nil
+        publishCapture()
     }
 
-    static func frostedImage(_ source: CIImage) -> CGImage? {
-        // A seven-point blur also softens Retina captures to the same degree.
-        let blurred = source.clampedToExtent().applyingGaussianBlur(sigma: 7 * source.extent.height / glassBand)
-        return imageContext.createCGImage(blurred, from: source.extent)
+    private func publishCapture() {
+        let finish = self.finish
+        let image = capture.flatMap { Self.render($0, finish: finish) }
+        DispatchQueue.main.async { self.frame = image.map { (finish, $0) } }
+    }
+
+    static func render(_ source: CIImage, finish: GlassFinish) -> CGImage? {
+        // Scale the seven-point blur with the capture's resolution.
+        let drawable = finish == .frosted
+            ? source.clampedToExtent().applyingGaussianBlur(sigma: 7 * source.extent.height / glassBand)
+            : source
+        return imageContext.createCGImage(drawable, from: source.extent)
     }
 
     /// Ignore row padding and alpha when checking whether the capture contains visible pixels.

@@ -30,6 +30,7 @@ struct NotchView: View {
 /// of it. Inside: two rolling lyric lines, or playback controls while hovered.
 struct GlassView: View {
     @EnvironmentObject var player: Player
+    @ObservedObject private var tuning = Tuning.shared
     @ObservedObject var backdrop = Backdrop.shared
     let geo: NotchGeometry
     let visualizer: Visualizer
@@ -41,13 +42,14 @@ struct GlassView: View {
         let hasLyrics = !player.lines.isEmpty
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
+        let image = backdrop.image(for: tuning.glassFinish)
         let frostSize = CGSize(width: W - 2, height: bh + H - 1)
         TimelineView(.drawClock) { tl in
             let t = Float(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
             let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves)
             let audio = calm ? SIMD4<Float>(0, 0.5, 0, t) : StemFeed.shared.audio4(t)
             ZStack(alignment: .top) {
-                if backdrop.image == nil {
+                if image == nil && tuning.glassFinish == .frosted {
                     FrostedBackdrop(size: frostSize)
                         .frame(width: frostSize.width, height: frostSize.height)
                         .offset(x: geo.centerOffset)
@@ -55,8 +57,8 @@ struct GlassView: View {
                         .accessibilityHidden(true)
                 }
                 Group {
-                    if let img = backdrop.image {
-                        Image(decorative: img, scale: 1).resizable()
+                    if let image {
+                        Image(decorative: image, scale: 1).resizable()
                     } else {
                         Color(white: 0.22)
                     }
@@ -71,7 +73,7 @@ struct GlassView: View {
                     .floatArray(calm ? [Float](repeating: 0, count: 96) : StemFeed.outline(st)),
                     .color(player.palette[0]),
                     .floatArray(calm ? [0] : st)), maxSampleOffset: CGSize(width: 32, height: 32))
-                .opacity(backdrop.image == nil ? 0.18 : 1)
+                .opacity(image == nil ? 0.18 : 1)
                 UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
                     .fill(.black).frame(width: geo.notchWidth + 2, height: bh)
                     .offset(x: geo.centerOffset).allowsHitTesting(false)
@@ -93,6 +95,7 @@ struct GlassView: View {
             }
             .frame(width: windowSize.width, height: windowSize.height, alignment: .top)
         }
+        .onChange(of: tuning.glassFinish, initial: true) { _, finish in backdrop.setFinish(finish) }
     }
 }
 

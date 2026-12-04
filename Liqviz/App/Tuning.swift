@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+enum GlassFinish: String, CaseIterable, Sendable {
+    case frosted, clear
+
+    var label: String { self == .frosted ? "Frosted" : "Clear" }
+}
+
 enum DisappearStyle: String, CaseIterable {
     case meltAway, intoNotch
 
@@ -18,7 +24,7 @@ final class Tuning: ObservableObject {
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
         ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
-         "disappearStyle": DisappearStyle.meltAway.rawValue]) { a, _ in a }
+         "disappearStyle": DisappearStyle.meltAway.rawValue, "glassFinish": GlassFinish.frosted.rawValue]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -40,6 +46,9 @@ final class Tuning: ObservableObject {
     @Published var baseHue: Double { didSet { ud.set(baseHue, forKey: "t.f.baseHue") } }
     /// The artwork's main OKLCH hue in degrees; set by Player.
     var albumHue: Double = 30
+    @Published var glassFinish = GlassFinish(rawValue: UserDefaults.standard.string(forKey: "t.glassFinish") ?? "") ?? .frosted {
+        didSet { ud.set(glassFinish.rawValue, forKey: "t.glassFinish") }
+    }
     /// Disappear: seconds with nothing playing before the glass melts, how long the melt takes, and its direction.
     @Published var awayAfter: Double = UserDefaults.standard.object(forKey: "t.awayAfter") as? Double ?? 15 {
         didSet { ud.set(awayAfter, forKey: "t.awayAfter") }
@@ -79,7 +88,7 @@ final class Tuning: ObservableObject {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
          "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
-         "disappearStyle": disappearStyle.rawValue]
+         "disappearStyle": disappearStyle.rawValue, "glassFinish": glassFinish.rawValue]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -114,6 +123,7 @@ final class Tuning: ObservableObject {
         meltTime = l["meltTime"] as? Double ?? meltTime
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
         if let raw = l["disappearStyle"] as? String, let style = DisappearStyle(rawValue: raw) { disappearStyle = style }
+        if let raw = l["glassFinish"] as? String, let finish = GlassFinish(rawValue: raw) { glassFinish = finish }
     }
 
     /// The colours drawn. Balanced and Album: four hues 90° apart at equal perceived lightness and chroma
