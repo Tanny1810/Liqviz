@@ -15,7 +15,7 @@ You need a Mac with Apple Silicon and macOS 26, Xcode 26, and Rust ([rustup.rs](
 1. Fork the repository on GitHub and clone your fork.
 2. Get the separator's model: `scripts/fetch-model.sh` (32 MB, checksum-verified, saved to `build/`).
 3. Open `Liqviz.xcodeproj` and press Run. The first build also compiles the Rust separator, which takes a few
-   minutes.
+   minutes, and downloads and compiles the pinned MediaRemote adapter source.
 4. Quit any installed copy of Liqviz first: two copies draw two notches.
 
 Command-line alternative: `scripts/build-app.sh` builds `build/Liqviz.app`, and `scripts/make-dmg.sh` packs it into a
@@ -62,7 +62,7 @@ The three processes talk over UDP on 127.0.0.1:
 1. Create a branch from `main` in your fork.
 2. Keep the change focused: one fix or feature per pull request.
 3. Match the style around you: short functions, a doc comment that says *why* where it isn't obvious, no new
-   dependency without a reason in the pull request.
+   dependency without a reason in the pull request. Keep generated binaries and preview images out of Git.
 4. Run the tests: `scripts/test.sh`. Add a test when you change pure logic (lyric timing, colours).
 5. Build with no new compiler warnings, and run the app.
 6. Watch the cost: paused, each Liqviz process should stay at about 1% CPU (`top -o cpu`). Say in the pull request
