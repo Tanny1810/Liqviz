@@ -19,6 +19,8 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
     // Kept on the sample queue so changing Settings can re-render a paused capture.
     private var capture: CIImage?
     private var frost: Double = 1
+    private var nextFrostedFrame = DispatchTime(uptimeNanoseconds: 0)
+    private var pendingRender: DispatchWorkItem?
     private var lastSum: UInt64 = 0, lastLook = Date.distantPast
 
     private weak var window: NSWindow?
@@ -69,6 +71,8 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         queue.async {
             guard self.frost != frost else { return }
             self.frost = frost
+            self.pendingRender?.cancel()
+            self.pendingRender = nil
             self.publishCapture()
         }
     }
@@ -87,21 +91,39 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         guard let (checksum, hasColor) = Self.signature(pb), checksum != lastSum else { return }
         lastSum = checksum
         capture = hasColor ? CIImage(cvPixelBuffer: pb) : nil
-        publishCapture()
+        scheduleCaptureRender()
+    }
+
+    private func scheduleCaptureRender() {
+        // Coalesce moving backgrounds while frosted. The wave and lyric timelines still draw independently.
+        guard pendingRender == nil else { return }
+        guard frost > 0, DispatchTime.now() < nextFrostedFrame else {
+            publishCapture()
+            return
+        }
+        let render = DispatchWorkItem { [weak self] in
+            self?.pendingRender = nil
+            self?.publishCapture()
+        }
+        pendingRender = render
+        queue.asyncAfter(deadline: nextFrostedFrame, execute: render)
     }
 
     private func publishCapture() {
+        nextFrostedFrame = .now() + .milliseconds(67)
         let frost = self.frost
         let image = capture.flatMap { Self.render($0, frost: frost) }
         DispatchQueue.main.async { self.frame = image.map { (frost, $0) } }
     }
 
     static func render(_ source: CIImage, frost: Double) -> CGImage? {
-        // Scale the seven-point blur with the capture's resolution.
-        let drawable = frost > 0
-            ? source.clampedToExtent().applyingGaussianBlur(sigma: 7 * frost * source.extent.height / glassBand)
-            : source
-        return imageContext.createCGImage(drawable, from: source.extent)
+        guard frost > 0 else { return imageContext.createCGImage(source, from: source.extent) }
+        let sigma = 7 * frost * source.extent.height / glassBand
+        // A strong blur removes fine detail. Rendering fewer pixels also reduces texture uploads.
+        let scale = min(1, max(0.25, 2 / sigma))
+        let reduced = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let blurred = reduced.clampedToExtent().applyingGaussianBlur(sigma: sigma * scale)
+        return imageContext.createCGImage(blurred, from: reduced.extent.integral)
     }
 
     /// Ignore row padding and alpha when checking whether the capture contains visible pixels.
