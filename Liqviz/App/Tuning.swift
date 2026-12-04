@@ -11,7 +11,8 @@ final class Tuning: ObservableObject {
         "maxIn": [8.3, 8.3, 8.3, 9.8], "lineWidth": [3, 3, 3, 3], "glow": [1.14, 1.14, 1.14, 0.76],
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
-        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false]) { a, _ in a }
+        ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
+         "rightSlot": RightSlotContent.playbackModes.rawValue, "handoffStyle": HandoffStyle.throughNotch.rawValue]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -33,6 +34,12 @@ final class Tuning: ObservableObject {
     @Published var baseHue: Double { didSet { ud.set(baseHue, forKey: "t.f.baseHue") } }
     /// The artwork's main OKLCH hue in degrees; set by Player.
     var albumHue: Double = 30
+    @Published var rightSlot = RightSlotContent(rawValue: UserDefaults.standard.string(forKey: "t.rightSlot") ?? "") ?? .playbackModes {
+        didSet { ud.set(rightSlot.rawValue, forKey: "t.rightSlot") }
+    }
+    @Published var handoffStyle = HandoffStyle(rawValue: UserDefaults.standard.string(forKey: "t.handoffStyle") ?? "") ?? .throughNotch {
+        didSet { ud.set(handoffStyle.rawValue, forKey: "t.handoffStyle") }
+    }
     /// Disappear: seconds with nothing playing before the glass melts, how long the melt takes, and its direction.
     @Published var awayAfter: Double = UserDefaults.standard.object(forKey: "t.awayAfter") as? Double ?? 15 {
         didSet { ud.set(awayAfter, forKey: "t.awayAfter") }
@@ -67,7 +74,8 @@ final class Tuning: ObservableObject {
     private var look: [String: Any] {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
-         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward]
+         "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
+         "rightSlot": rightSlot.rawValue, "handoffStyle": handoffStyle.rawValue]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -101,6 +109,8 @@ final class Tuning: ObservableObject {
         awayAfter = l["awayAfter"] as? Double ?? awayAfter
         meltTime = l["meltTime"] as? Double ?? meltTime
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
+        if let raw = l["rightSlot"] as? String, let content = RightSlotContent(rawValue: raw) { rightSlot = content }
+        if let raw = l["handoffStyle"] as? String, let style = HandoffStyle(rawValue: raw) { handoffStyle = style }
     }
 
     /// The colours drawn. Balanced and Album: four hues 90° apart at equal perceived lightness and chroma

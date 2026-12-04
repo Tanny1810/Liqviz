@@ -60,7 +60,28 @@ strand that moves only with its own part. When the music stops, the glass melts 
   left. It springs back when music plays, or when you point at the notch.
 
 **Controls**
+- **Settings → Notch → Right side** switches between **Shuffle / repeat** and **Up next**. Up next shows the
+  queued song's artwork in a smaller muted tile. It grows as it becomes current and shrinks on the reverse
+  handoff. Hover either cover to read the title and artists. Long labels
+  scroll in place. Players with no upcoming-song queue (including
+  typical Safari/Chrome playback), or an empty queue, automatically show the shuffle/repeat control instead.
+  The Up next choice stays saved and returns automatically when queue data is available again.
+- **Settings → Notch → Song transition** chooses **Through notch** or **Below notch**. When the previewed song
+  becomes current, its cover moves right-to-left and the strands get a brief travelling ripple. Previous
+  reverses the cover and ripple as the outgoing song returns to Up next. Repeat-one shows the
+  repeating track without a false handoff. Calm glass stays calm, and Reduce Motion suppresses this animation.
 - Point at the notch: previous, play/pause and next appear in the glass.
+- Hover over the cover art to show the song title in place of lyrics. Move off the artwork to return to the
+  usual lyrics or playback controls. Clicking the artwork still opens the playing app.
+- The upper-right icon matches the transport buttons. Each click cycles **Shuffle → Repeat all → Repeat one
+  → Normal playback**, without a pop-up. Normal playback dims the shuffle symbol. The click target stays the
+  size of the artwork. Unsupported modes are skipped; players with no mode controls show a dimmed icon.
+  The icon responds immediately; Music confirms the change before another mode click is accepted. A failed
+  change rolls back to the reported mode. There is no fixed delay after a mode command.
+  The icon follows Apple Music's live shuffle/repeat settings through the existing one-second poll, including
+  changes made directly in Music. When both are enabled, the repeat symbol carries a small shuffle mark.
+  Other players use reported state when available, with the last Liqviz selection as a fallback. Apple Music
+  radio and AutoPlay queues may ignore mode commands when its own controls are inactive.
 - Click the cover art to bring the playing app to the front (Spotify, or Firefox for YouTube Music).
 - Cover art for YouTube Music, which sends none to macOS, is looked up on the iTunes Search API. A cover is shown
   only when the artist and the album or title match; otherwise you see a music-note tile.

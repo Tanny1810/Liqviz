@@ -118,11 +118,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Hover: the panel takes clicks only while the pointer is over the notch and glass; elsewhere clicks pass
         // through to whatever is underneath.
         let geo = NotchGeometry.current(), w = geo.notchWidth + 102, h = geo.notchHeight + 50
-        let zone = NSRect(x: f.midX - w / 2, y: f.maxY - h, width: w, height: h)
+        let zone = NSRect(x: f.midX + geo.centerOffset - w / 2, y: f.maxY - h, width: w, height: h)
+        let artworkZone = geo.artworkFrame(in: f)
+        let nextArtworkZone = geo.rightSlotFrame(in: f)
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let inside = zone.contains(NSEvent.mouseLocation)
+                let pointer = NSEvent.mouseLocation
+                let inside = zone.contains(pointer)
+                let overArtwork = inside && artworkZone.contains(pointer)
+                if overArtwork != self.player.hoveringArtwork { self.player.hoveringArtwork = overArtwork }
+                let overNext = inside && nextArtworkZone.contains(pointer) && Tuning.shared.rightSlot.resolved(for: self.player.nextTrack) == .upNext
+                if overNext != self.player.hoveringNextArtwork { self.player.hoveringNextArtwork = overNext }
                 if inside != self.player.hovering {
                     self.player.hovering = inside
                     self.panel.ignoresMouseEvents = !inside
