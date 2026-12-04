@@ -17,7 +17,7 @@ struct WelcomeView: View {
                        "Lets the visualizer hear the music playing in Spotify or Firefox. macOS may also ask you directly the first time.",
                        "Privacy_AudioCapture", ok: audioOK) {}
             permission("rectangle.dashed", "Screen Recording",
-                       "Optional. Adds rim refraction to either glass finish. Nothing is saved or sent anywhere.",
+                       "Optional. Adds rim refraction to the glass. Nothing is saved or sent anywhere.",
                        "Privacy_ScreenCapture", ok: screenOK) {
                 _ = CGRequestScreenCaptureAccess()   // puts Liqviz in the list, ready to switch on
             }

@@ -42,17 +42,19 @@ struct GlassView: View {
         let hasLyrics = !player.lines.isEmpty
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
-        let image = backdrop.image(for: tuning.glassFinish)
+        let frost = tuning.glassFrost
+        let image = backdrop.image(for: frost)
         let frostSize = CGSize(width: W - 2, height: bh + H - 1)
         TimelineView(.drawClock) { tl in
             let t = Float(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
             let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves)
             let audio = calm ? SIMD4<Float>(0, 0.5, 0, t) : StemFeed.shared.audio4(t)
             ZStack(alignment: .top) {
-                if image == nil && tuning.glassFinish == .frosted {
+                if image == nil && frost > 0 {
                     FrostedBackdrop(size: frostSize)
                         .frame(width: frostSize.width, height: frostSize.height)
                         .offset(x: geo.centerOffset)
+                        .opacity(frost)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -95,7 +97,7 @@ struct GlassView: View {
             }
             .frame(width: windowSize.width, height: windowSize.height, alignment: .top)
         }
-        .onChange(of: tuning.glassFinish, initial: true) { _, finish in backdrop.setFinish(finish) }
+        .onChange(of: frost, initial: true) { _, amount in backdrop.setFrost(amount) }
     }
 }
 

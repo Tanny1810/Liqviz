@@ -50,10 +50,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Glass") {
-                Picker("Finish", selection: $t.glassFinish) {
-                    ForEach(GlassFinish.allCases, id: \.self) { Text($0.label).tag($0) }
+                Slider(value: $t.glassFrost, in: 0...1, step: 0.05) {
+                    Text("Frost amount")
+                } minimumValueLabel: {
+                    Text("Clear")
+                } maximumValueLabel: {
+                    Text("Frosted")
                 }
-                .accessibilityIdentifier("glass-finish")
+                .accessibilityIdentifier("glass-frost")
+                .accessibilityValue(t.glassFrost.formatted(.percent.precision(.fractionLength(0))))
             }
             Section("Visualizer colours") {
                 control("Scheme", "Custom: your own colour per flow. Balanced: four evenly spaced hues of equal brightness. Album: Balanced, built around the album art's main colour.") {

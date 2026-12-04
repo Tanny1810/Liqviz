@@ -53,8 +53,8 @@ strand that moves only with its own part. When the music stops, the glass melts 
 - The voice strand also makes the current lyric line glow and swell slightly as the singer pushes.
 
 **Glass**
-- **Settings → Glass → Finish** defaults to **Frosted**, which softens the desktop behind the lyrics. Choose
-  **Clear** for a sharp backdrop. With Screen Recording allowed, the glass rim refracts the selected finish.
+- **Settings → Glass → Frost amount** adjusts the backdrop from **Clear** to **Frosted**. The default is fully
+  frosted. With Screen Recording allowed, the glass rim also refracts the backdrop.
 - Its lower edge follows the outermost strand, so the glass itself moves with the music.
 - **Disappear:** after 15 s with nothing playing, the glass hides. Choose **Melt away** for the original
   downward animation or **Into notch** to have the glass narrow and tuck upward in one motion. It follows

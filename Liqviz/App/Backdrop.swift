@@ -6,11 +6,11 @@ import SwiftUI
 /// Needs Screen Recording permission. Only changed frames are rendered and published.
 final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sendable {
     static let shared = Backdrop()
-    @Published private var frame: (finish: GlassFinish, image: CGImage)?
+    @Published private var frame: (frost: Double, image: CGImage)?
     var image: CGImage? { frame?.image }
 
-    func image(for finish: GlassFinish) -> CGImage? {
-        frame?.finish == finish ? frame?.image : nil
+    func image(for frost: Double) -> CGImage? {
+        frame?.frost == frost ? frame?.image : nil
     }
 
     private var stream: SCStream?
@@ -18,7 +18,7 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
     private static let imageContext = CIContext(options: [.cacheIntermediates: false])
     // Kept on the sample queue so changing Settings can re-render a paused capture.
     private var capture: CIImage?
-    private var finish: GlassFinish = .frosted
+    private var frost: Double = 1
     private var lastSum: UInt64 = 0, lastLook = Date.distantPast
 
     private weak var window: NSWindow?
@@ -65,10 +65,10 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
         Task { if idle { try? await s.stopCapture() } else { try? await s.startCapture() } }
     }
 
-    func setFinish(_ finish: GlassFinish) {
+    func setFrost(_ frost: Double) {
         queue.async {
-            guard self.finish != finish else { return }
-            self.finish = finish
+            guard self.frost != frost else { return }
+            self.frost = frost
             self.publishCapture()
         }
     }
@@ -91,15 +91,15 @@ final class Backdrop: NSObject, ObservableObject, SCStreamOutput, @unchecked Sen
     }
 
     private func publishCapture() {
-        let finish = self.finish
-        let image = capture.flatMap { Self.render($0, finish: finish) }
-        DispatchQueue.main.async { self.frame = image.map { (finish, $0) } }
+        let frost = self.frost
+        let image = capture.flatMap { Self.render($0, frost: frost) }
+        DispatchQueue.main.async { self.frame = image.map { (frost, $0) } }
     }
 
-    static func render(_ source: CIImage, finish: GlassFinish) -> CGImage? {
+    static func render(_ source: CIImage, frost: Double) -> CGImage? {
         // Scale the seven-point blur with the capture's resolution.
-        let drawable = finish == .frosted
-            ? source.clampedToExtent().applyingGaussianBlur(sigma: 7 * source.extent.height / glassBand)
+        let drawable = frost > 0
+            ? source.clampedToExtent().applyingGaussianBlur(sigma: 7 * frost * source.extent.height / glassBand)
             : source
         return imageContext.createCGImage(drawable, from: source.extent)
     }
