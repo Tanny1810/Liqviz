@@ -12,6 +12,7 @@ final class Tuning: ObservableObject {
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
         ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
+         "animateLyrics": true, "lyricDelay": 0.0,
          "rightSlot": RightSlotContent.playbackModes.rawValue, "handoffStyle": HandoffStyle.throughNotch.rawValue]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
@@ -39,6 +40,13 @@ final class Tuning: ObservableObject {
     }
     @Published var handoffStyle = HandoffStyle(rawValue: UserDefaults.standard.string(forKey: "t.handoffStyle") ?? "") ?? .throughNotch {
         didSet { ud.set(handoffStyle.rawValue, forKey: "t.handoffStyle") }
+    }
+    @Published var lyricDelay = min(3, max(-3, UserDefaults.standard.double(forKey: "t.lyricDelay"))) {
+        didSet { ud.set(lyricDelay, forKey: "t.lyricDelay") }
+    }
+    /// Original voice pulse and animated line changes; long-line scrolling stays readable when disabled.
+    @Published var animateLyrics: Bool = UserDefaults.standard.object(forKey: "t.animateLyrics") as? Bool ?? true {
+        didSet { ud.set(animateLyrics, forKey: "t.animateLyrics") }
     }
     /// Disappear: seconds with nothing playing before the glass melts, how long the melt takes, and its direction.
     @Published var awayAfter: Double = UserDefaults.standard.object(forKey: "t.awayAfter") as? Double ?? 15 {
@@ -75,6 +83,7 @@ final class Tuning: ObservableObject {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
          "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
+         "animateLyrics": animateLyrics, "lyricDelay": lyricDelay,
          "rightSlot": rightSlot.rawValue, "handoffStyle": handoffStyle.rawValue]
     }
 
@@ -109,6 +118,8 @@ final class Tuning: ObservableObject {
         awayAfter = l["awayAfter"] as? Double ?? awayAfter
         meltTime = l["meltTime"] as? Double ?? meltTime
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
+        animateLyrics = l["animateLyrics"] as? Bool ?? animateLyrics
+        lyricDelay = min(3, max(-3, l["lyricDelay"] as? Double ?? lyricDelay))
         if let raw = l["rightSlot"] as? String, let content = RightSlotContent(rawValue: raw) { rightSlot = content }
         if let raw = l["handoffStyle"] as? String, let style = HandoffStyle(rawValue: raw) { handoffStyle = style }
     }

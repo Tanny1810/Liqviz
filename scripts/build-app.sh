@@ -15,14 +15,14 @@ rm -rf "$APP"
 mkdir -p "$C/MacOS" "$C/Resources"
 
 echo "• app"
-swiftc -O -o "$C/MacOS/Liqviz" Liqviz/App/*.swift
+swiftc -O -o "$C/MacOS/Liqviz" Liqviz/Shared/*.swift Liqviz/App/*.swift
 cp Liqviz/Info.plist "$C/Info.plist"
 echo "• shaders"
 xcrun -sdk macosx metal -c Liqviz/App/Shaders.metal -o build/shaders.air
 xcrun -sdk macosx metallib build/shaders.air -o "$C/Resources/default.metallib"
 rm build/shaders.air
 echo "• audio helper"
-swiftc -O -o build/liqviz-audio Liqviz/AudioHelper/main.swift
+swiftc -O -o build/liqviz-audio Liqviz/Shared/*.swift Liqviz/AudioHelper/*.swift
 echo "• separator, model, adapter, icons"
 scripts/embed.sh "$APP" build/liqviz-audio "$ID"
 rm build/liqviz-audio

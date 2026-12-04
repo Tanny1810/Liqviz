@@ -29,7 +29,6 @@ cp "$DOCS/THIRD_PARTY_NOTICES.md" "$C/Resources/"
 rm -rf "$C/Resources/licenses"; cp -R "$DOCS/licenses" "$C/Resources/licenses"
 cp "$ROOT/Liqviz/Icon/AppIcon.icns" "$ROOT/Liqviz/Icon/MenuBarIcon.png" "$ROOT/Liqviz/Icon/MenuBarIcon@2x.png" "$C/Resources/"
 rm -rf "$C/Frameworks/MediaRemoteAdapter.framework"
-cp -R "$ROOT/mediaremote-adapter/MediaRemoteAdapter.framework" "$C/Frameworks/"
+"$ROOT/scripts/build-media-adapter.sh" "$C/Frameworks/MediaRemoteAdapter.framework" "$ID"
 
-codesign --force -s "$ID" "$C/Frameworks/MediaRemoteAdapter.framework"
 codesign --force -s "$ID" "$C/MacOS/liqviz-audio" "$C/MacOS/liqviz-stems"

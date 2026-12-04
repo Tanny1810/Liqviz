@@ -18,7 +18,7 @@ final class Player: ObservableObject {
             Helpers.shared.setStems(visualizer.usesStems)
         }
     }
-    /// Each lyric line's width at 15 pt semibold (for shrink-then-slide).
+    /// Each lyric line's width at the rendered base font size (for shrink-then-slide).
     var lineWidths: [CGFloat] = []
     @Published private(set) var playbackModes = PlaybackModes()
     @Published private(set) var pendingMode: PlaybackMode?
@@ -29,8 +29,7 @@ final class Player: ObservableObject {
     // Fallback for players/adapters that omit live mode metadata; reported state always takes precedence.
     @Published private(set) var requestedMode: PlaybackMode?
     var displayedMode: PlaybackMode? { pendingMode ?? playbackModes.reportedMode ?? requestedMode }
-    private var elapsed: Double = 0
-    private var stamp = Date()
+    @Published private var clock = PlaybackClock()
     @Published private(set) var playing = false
     /// The pointer is over the notch and glass: the glass shows playback controls.
     @Published var hovering = false
@@ -44,7 +43,7 @@ final class Player: ObservableObject {
     private var currentItemID: String?
     private var previousRequestedAt: Date?
     private var pollRunning = false
-    /// The app that is playing (Spotify, or Firefox for YT Music).
+    /// The app that is playing, as reported by Now Playing.
     private var sourceApp = ""
     private var lastPlaying = Date()
     /// Nothing has played for 3 s (animations paused).
@@ -53,6 +52,7 @@ final class Player: ObservableObject {
     @Published var away = false
     private var duration: Double = 0
     private var lyricTrack: LyricTrack?
+    private var lyricTask: Task<Void, Never>?
     private var artKey = ""
     private var album = ""
 
@@ -62,7 +62,10 @@ final class Player: ObservableObject {
         snapshotRevision += 1 // a queue read started before this transport action is stale
         if command == 5 { previousRequestedAt = Date() }
         if command == 4 { previousRequestedAt = nil }
-        if command == 2 { playing.toggle() }
+        if command == 2 {
+            clock.setPlaying(!playing, at: Date())
+            playing = clock.playing   // show the new state at once; the next poll confirms it
+        }
         Task.detached {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
@@ -137,7 +140,7 @@ final class Player: ObservableObject {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    func position(at now: Date) -> Double { playing ? elapsed + now.timeIntervalSince(stamp) : elapsed }
+    func position(at now: Date) -> Double { clock.position(at: now) }
 
     func start() {
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in self.poll() } }
@@ -163,8 +166,7 @@ final class Player: ObservableObject {
 
     nonisolated private static func readSnapshot(includeQueue: Bool = false) -> [String: Any]? {
         let arguments = [adapterScript, adapterFramework, includeQueue ? "get_queue" : "get"]
-        if let data = AdapterProcess.run(arguments: arguments),
-           let snapshot = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+        if let snapshot = AdapterProcess.snapshot(arguments: arguments) {
             return snapshot
         }
         // Keep metadata and controls available with an older adapter or a stalled queue lookup.
@@ -181,7 +183,8 @@ final class Player: ObservableObject {
         let title = j["title"] as? String ?? ""
         let artist = j["artist"] as? String ?? ""
         album = j["album"] as? String ?? ""
-        duration = j["duration"] as? Double ?? 0
+        let timing = PlaybackTiming(snapshot: j)
+        duration = timing.duration
         let nowPlaying = j["playing"] as? Bool ?? false
         let source = j["bundleIdentifier"] as? String ?? sourceApp
         let sourceChanged = source != sourceApp
@@ -233,11 +236,12 @@ final class Player: ObservableObject {
             nextArtwork = nil
             nextTrack = nil
         }
-        let newElapsed = j["elapsedTime"] as? Double ?? 0
-        if abs(newElapsed - elapsed) > 0.01 || title != self.title || sourceChanged || itemChanged {
-            elapsed = newElapsed
-            stamp = (j["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) } ?? now
-        }
+        var updatedClock = clock
+        updatedClock.update(elapsed: timing.elapsed, timestamp: timing.timestamp,
+                            playing: nowPlaying, at: now,
+                            reset: title != self.title || artist != self.artist || sourceChanged || itemChanged,
+                            rate: j["playbackRate"] as? Double)
+        if updatedClock != clock { clock = updatedClock }
         if nowPlaying != playing { playing = nowPlaying }
         sourceApp = source
         // Idle 3 s after playback stops: every animation pauses until it plays again.
@@ -319,19 +323,21 @@ final class Player: ObservableObject {
         let track = LyricTrack(title: title, artist: artist, duration: duration)
         if let last = lyricTrack, last.sameSong(as: track) { return }
         lyricTrack = track
+        lyricTask?.cancel()
         lines = []
+        guard !title.isEmpty, duration > 0 else { return }
         var c = URLComponents(string: "https://lrclib.net/api/search")!
         c.queryItems = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
-        let duration = self.duration
-        Task {
+        lyricTask = Task {
             guard let (data, _) = try? await URLSession.shared.data(from: c.url!),
+                  !Task.isCancelled,
                   let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                  let hit = arr.first(where: { ($0["syncedLyrics"] as? String) != nil && abs(($0["duration"] as? Double ?? 0) - duration) <= 3 }),
+                  let hit = track.bestLyricMatch(in: arr),
                   let lrc = hit["syncedLyrics"] as? String else { return }
             let parsed = KaraokeTimeline.parseLRC(lrc)
             if track == self.lyricTrack {
                 self.lines = parsed
-                let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+                let font = NSFont.systemFont(ofSize: LyricMarquee.fontSize, weight: .semibold)
                 self.lineWidths = parsed.map { ($0.text as NSString).size(withAttributes: [.font: font]).width }
             }
         }

@@ -59,6 +59,13 @@ struct SettingsView: View {
                 Text("Up next shows the queued song. Shuffle/repeat appears automatically when the player has no upcoming song.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Lyrics") {
+                Toggle("Animate lyrics", isOn: $t.animateLyrics)
+                    .accessibilityIdentifier("animate-lyrics")
+                Text("Vocal pulsing and sliding between lines. Long lines still scroll when this is off.")
+                    .font(.caption).foregroundStyle(.secondary)
+                row("Lyric delay (s)", "Positive values show lyrics later. Negative values show them earlier.", $t.lyricDelay, -3...3)
+            }
             Section("Visualizer colours") {
                 control("Scheme", "Custom: your own colour per flow. Balanced: four evenly spaced hues of equal brightness. Album: Balanced, built around the album art's main colour.") {
                     Picker("", selection: $t.scheme) {

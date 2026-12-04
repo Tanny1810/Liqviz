@@ -4,8 +4,8 @@ Thanks for wanting to help. Bug reports, ideas and pull requests are all welcome
 merges every change into `main`; nobody else can push to it.
 
 ## Before you start
-- **Bugs:** open an issue with the bug template. Include your Mac, macOS version, the player (Spotify or YouTube
-  Music in Firefox), what you expected and what happened. Logs help: `~/Library/Logs/Liqviz/`.
+- **Bugs:** open an issue with the bug template. Include your Mac, macOS version, the player (Spotify, Apple Music,
+  or music in Firefox, Safari or Chrome), what you expected and what happened. Logs help: `~/Library/Logs/Liqviz/`.
 - **Features or larger changes:** open an issue first, so we can agree on the idea before you spend time on code.
 - **Small fixes** (typos, an obvious bug): send a pull request directly.
 
@@ -15,7 +15,7 @@ You need a Mac with Apple Silicon and macOS 26, Xcode 26, and Rust ([rustup.rs](
 1. Fork the repository on GitHub and clone your fork.
 2. Get the separator's model: `scripts/fetch-model.sh` (32 MB, checksum-verified, saved to `build/`).
 3. Open `Liqviz.xcodeproj` and press Run. The first build also compiles the Rust separator, which takes a few
-   minutes.
+   minutes, and downloads and compiles the pinned MediaRemote adapter source.
 4. Quit any installed copy of Liqviz first: two copies draw two notches.
 
 Command-line alternative: `scripts/build-app.sh` builds `build/Liqviz.app`, and `scripts/make-dmg.sh` packs it into a
@@ -44,7 +44,8 @@ Liqviz/
     Helpers.swift       starts and stops the two helper processes
     KaraokeTimeline.swift, OKLCH.swift   pure logic, covered by tests
     Support.swift       shared constants, notch geometry, the visualizer list
-  AudioHelper/    liqviz-audio: taps Spotify or Firefox and streams the audio to the separator
+  Shared/         capture allowlist shared by the app, audio helper and tests
+  AudioHelper/    liqviz-audio: taps supported players and browsers and streams the audio to the separator
   Separator/      liqviz-stems (Rust): live stem separation with the StemgenRT model
   Icon/           the app and menu bar icons, drawn in code (make-icon.swift)
   Tests/          plain-Swift tests
@@ -62,7 +63,7 @@ The three processes talk over UDP on 127.0.0.1:
 1. Create a branch from `main` in your fork.
 2. Keep the change focused: one fix or feature per pull request.
 3. Match the style around you: short functions, a doc comment that says *why* where it isn't obvious, no new
-   dependency without a reason in the pull request.
+   dependency without a reason in the pull request. Keep generated binaries and preview images out of Git.
 4. Run the tests: `scripts/test.sh`. Add a test when you change pure logic (lyric timing, colours).
 5. Build with no new compiler warnings, and run the app.
 6. Watch the cost: paused, each Liqviz process should stay at about 1% CPU (`top -o cpu`). Say in the pull request

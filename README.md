@@ -23,8 +23,8 @@ https://github.com/user-attachments/assets/33d0a75b-1fd5-4034-9bb9-91703f7be759
 
 ---
 
-Play a song in Spotify or YouTube Music. Liqviz wraps the notch in clear, liquid glass, shows the lyrics a moment
-before they are sung, and splits the music, live, into drums, bass, voice and melody. Each one gets its own glowing
+Play a song in Spotify, Apple Music, or a music site in Firefox, Safari or Chrome. Liqviz wraps the notch in clear,
+liquid glass, shows the lyrics a moment before they are sung, and splits the music, live, into drums, bass, voice and melody. Each one gets its own glowing
 strand that moves only with its own part. When the music stops, the glass melts away.
 
 <p align="center"><img src="docs/hero.gif" width="720" alt="Three Liqviz styles playing the same song side by side"></p>
@@ -38,6 +38,12 @@ strand that moves only with its own part. When the music stops, the glass melts 
   fact. Fast lines (rap) get less lead, so a line is never replaced before it is sung.
 - Two rolling lines: the current one, and the next one rising behind it. A line too long for the glass shrinks a
   little, then glides from its start to its end while it is sung.
+- **Settings → Lyrics → Animate lyrics** turns the original vocal pulse and animated line changes on or off.
+  It starts enabled and remembers your choice. Long lines still scroll when animation is off.
+- **Lyric delay** fine-tunes sync. Positive amounts show lyrics later.
+- Short rows stay centered. Long rows show their first words; overflow fades at the right edge and becomes
+  clear as the current line scrolls inward. Departing letters fade at the left edge as scrolling begins.
+  Preview lines keep their beginning visible.
 - No synced lyrics? It shows the title and artist instead.
 
 **Visualizer**
@@ -82,10 +88,10 @@ strand that moves only with its own part. When the music stops, the glass melts 
   changes made directly in Music. When both are enabled, the repeat symbol carries a small shuffle mark.
   Other players use reported state when available, with the last Liqviz selection as a fallback. Apple Music
   radio and AutoPlay queues may ignore mode commands when its own controls are inactive.
-- Click the cover art to bring the playing app to the front (Spotify, or Firefox for YouTube Music).
+- Click the cover art to bring the playing app or browser to the front.
 - Cover art for YouTube Music, which sends none to macOS, is looked up on the iTunes Search API. A cover is shown
   only when the artist and the album or title match; otherwise you see a music-note tile.
-- The tap follows whichever app is playing: switch from Spotify to YouTube Music and the visualizer follows within
+- The tap follows whichever app is playing: switch between supported players and the visualizer follows within
   a couple of seconds.
 
 **Make it yours** (menu bar icon → Settings…)
@@ -105,7 +111,7 @@ strand that moves only with its own part. When the music stops, the glass melts 
 ## Requirements
 - A Mac with Apple Silicon (M1 or later) and a notch.
 - macOS 26 (Tahoe) or later.
-- Spotify (desktop app) or YouTube Music in Firefox.
+- Spotify or Apple Music (desktop apps), or a music site in Firefox, Safari or Google Chrome.
 
 ## Install
 1. Download `Liqviz-<version>.dmg` from [Releases](../../releases/latest).
@@ -115,7 +121,8 @@ strand that moves only with its own part. When the music stops, the glass melts 
 4. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Liqviz. Confirm.
    You only do this once.
 5. Liqviz's welcome window asks for two permissions. Each row gets a tick once it works:
-   - **System Audio Recording**, so the visualizer can hear the music.
+   - **System Audio Recording**, so the visualizer can hear the music. Its Working tick appears only after a
+     supported player connects; a missing tick alone does not mean permission was denied.
    - **Screen Recording**, so the glass can show what is behind it.
 
    Both live in **System Settings → Privacy & Security → Screen & System Audio Recording**. Reopen the welcome
@@ -136,7 +143,9 @@ If the visualizer stays flat, do the same in the **System Audio Recording Only**
 update, because Liqviz is not signed with a paid Apple Developer ID.
 
 ## Privacy
-- Audio is captured only from Spotify and Firefox, and it is analysed on your Mac. It never leaves it.
+- Audio is captured only from Spotify, Firefox, Apple Music, Safari and Chrome, and it is analysed on your Mac.
+  It never leaves it. Browser capture includes audio from all playing tabs, not only music sites. Safari’s shared
+  WebKit audio process is captured only when its owning app is identified as Safari.
 - The screen behind the glass (a 130-point band at the top) is captured only to draw the glass. It is not saved or
   sent anywhere.
 - Over the internet, Liqviz sends only the song's title, artist, album and length: to LRCLIB for lyrics, and to the
