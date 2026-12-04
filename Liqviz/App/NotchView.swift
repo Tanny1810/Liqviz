@@ -43,6 +43,7 @@ struct GlassView: View {
         let H: CGFloat = hasLyrics ? 46 : 34
         let calm = visualizer == .calm
         let frost = tuning.glassFrost
+        let blendWaveColors = frost > 0 && tuning.tintGlassWithWaves
         let waveFrost = tuning.frostWaves ? frost : 0
         let image = backdrop.image(for: frost)
         let frostSize = CGSize(width: W - 2, height: bh + H - 1)
@@ -50,7 +51,7 @@ struct GlassView: View {
             let t = Float(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
             let st = calm ? [] : StemFeed.shared.strands(at: tl.date, waves: visualizer == .waves, frost: waveFrost)
             let audio = calm ? SIMD4<Float>(0, 0.5, 0, t) : StemFeed.shared.audio4(t)
-            let rgba = frost > 0 && player.playing && StemFeed.shared.live ? StemFeed.glassTint(st) : .zero
+            let rgba = blendWaveColors && player.playing && StemFeed.shared.live ? StemFeed.glassTint(st) : .zero
             let tint = rgba.w > 0 ? Color(red: Double(rgba.x), green: Double(rgba.y), blue: Double(rgba.z), opacity: Double(rgba.w)) : nil
             ZStack(alignment: .top) {
                 if image == nil && frost > 0 {

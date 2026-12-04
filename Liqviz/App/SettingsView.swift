@@ -59,6 +59,8 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("glass-frost")
                 .accessibilityValue(t.glassFrost.formatted(.percent.precision(.fractionLength(0))))
+                Toggle("Tint glass with wave colors", isOn: $t.tintGlassWithWaves)
+                    .help("Blend the active wave colors into the frosted background.")
                 Toggle("Soften waves with glass", isOn: $t.frostWaves)
                     .help("Apply the frost amount to Stem waves and Stem strands.")
             }

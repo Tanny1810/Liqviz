@@ -18,7 +18,8 @@ final class Tuning: ObservableObject {
         "gains": [1.55, 1.53, 1.49, 5], "hitW": [2, 1.07, 2, 4], "holdW": [0, 0, 0, 0], "curve": [0.3, 0.3, 0.3, 0.3]]
     static let defaultLook: [String: Any] = (defaults as [String: Any]).merging(
         ["colors": defaultColors, "scheme": 0, "baseHue": 30.0, "awayAfter": 15.0, "meltTime": 1.35, "meltOutward": false,
-         "disappearStyle": DisappearStyle.meltAway.rawValue, "glassFrost": 1.0, "frostWaves": false]) { a, _ in a }
+         "disappearStyle": DisappearStyle.meltAway.rawValue, "glassFrost": 1.0,
+         "tintGlassWithWaves": true, "frostWaves": false]) { a, _ in a }
     private let ud = UserDefaults.standard
     @Published var damping: [Double] { didSet { save("damping", damping) } }
     @Published var spread: [Double] { didSet { save("spread", spread) } }
@@ -45,6 +46,9 @@ final class Tuning: ObservableObject {
         previousFinish: UserDefaults.standard.string(forKey: "t.glassFinish")
     ) ?? 1 {
         didSet { ud.set(glassFrost, forKey: "t.glassFrost") }
+    }
+    @Published var tintGlassWithWaves = UserDefaults.standard.object(forKey: "t.tintGlassWithWaves") as? Bool ?? true {
+        didSet { ud.set(tintGlassWithWaves, forKey: "t.tintGlassWithWaves") }
     }
     @Published var frostWaves = UserDefaults.standard.bool(forKey: "t.frostWaves") {
         didSet { ud.set(frostWaves, forKey: "t.frostWaves") }
@@ -88,7 +92,8 @@ final class Tuning: ObservableObject {
         ["damping": damping, "spread": spread, "maxOut": maxOut, "maxIn": maxIn, "lineWidth": lineWidth, "glow": glow,
          "gains": gains, "hitW": hitW, "holdW": holdW, "curve": curve, "colors": colors, "scheme": scheme, "baseHue": baseHue,
          "awayAfter": awayAfter, "meltTime": meltTime, "meltOutward": meltOutward,
-         "disappearStyle": disappearStyle.rawValue, "glassFrost": glassFrost, "frostWaves": frostWaves]
+         "disappearStyle": disappearStyle.rawValue, "glassFrost": glassFrost,
+         "tintGlassWithWaves": tintGlassWithWaves, "frostWaves": frostWaves]
     }
 
     /// Stores the current settings under `name`, replacing a look of the same name.
@@ -124,6 +129,7 @@ final class Tuning: ObservableObject {
         meltOutward = l["meltOutward"] as? Bool ?? meltOutward
         if let raw = l["disappearStyle"] as? String, let style = DisappearStyle(rawValue: raw) { disappearStyle = style }
         glassFrost = Self.frostAmount(l["glassFrost"], previousFinish: l["glassFinish"] as? String) ?? glassFrost
+        tintGlassWithWaves = l["tintGlassWithWaves"] as? Bool ?? tintGlassWithWaves
         frostWaves = l["frostWaves"] as? Bool ?? frostWaves
     }
 
